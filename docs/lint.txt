@@ -1,0 +1,9 @@
+No syntax errors detected in ./bootstrap/app.php
+No syntax errors detected in ./bin/create-owner.php
+No syntax errors detected in ./bin/generate-key.php
+No syntax errors detected in ./config/app.php
+No syntax errors detected in ./public/index.php
+No syntax errors detected in ./functions/security.php
+No syntax errors detected in ./functions/auth.php
+No syntax errors detected in ./functions/db.php
+No syntax errors detected in ./functions/otp.php

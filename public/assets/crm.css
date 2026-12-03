@@ -1,0 +1,1239 @@
+/* Rubani CRM: scoped visual system; no global selectors. */
+.rb04 {
+    margin: 0;
+    font: 15px/1.55 system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    --bg: #f5f6fb;
+    --panel: #fff;
+    --ink: #20243b;
+    --muted: #69718a;
+    --line: #e1e5ef;
+    --accent: #6335d8;
+    --soft: #eee9ff;
+    --shadow: 0 8px 28px #24315b0b;
+    --header: 72px;
+    color-scheme: light
+}
+
+.rb04.rb04-dark {
+    --bg: #111522;
+    --panel: #1c2232;
+    --ink: #eef0fa;
+    --muted: #aab4cb;
+    --line: #343d50;
+    --accent: #b5a0ff;
+    --soft: #30264c;
+    --shadow: 0 8px 28px #0002;
+    color-scheme: dark
+}
+
+.rb04 * {
+    box-sizing: border-box
+}
+
+.rb04 svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0
+}
+
+.rb04 header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    min-height: var(--header);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line)
+}
+
+.rb04 header strong {
+    font-size: 19px;
+    letter-spacing: 1px
+}
+
+.rb04 header small {
+    color: var(--muted);
+    font-size: 12px
+}
+
+.rb04-head-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px
+}
+
+.rb04 header button,
+.rb04-account {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+    min-height: 44px
+}
+
+.rb04 #rb04-theme {
+    border-radius: 30px
+}
+
+.rb04 #rb04-theme svg {
+    transition: transform .3s
+}
+
+.rb04 #rb04-theme:hover svg {
+    transform: rotate(25deg)
+}
+
+.rb04 .rb04-moon,
+.rb04-dark .rb04-sun {
+    display: none
+}
+
+.rb04-dark .rb04-moon {
+    display: block
+}
+
+.rb04-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: calc(100vh - var(--header))
+}
+
+.rb04 nav {
+    position: sticky;
+    top: var(--header);
+    height: calc(100vh - var(--header));
+    height: calc(100dvh - var(--header));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 22px 14px;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    scrollbar-width: thin
+}
+
+.rb04-nav-title,
+.rb04-kicker {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    font-weight: 700
+}
+
+.rb04-nav-title {
+    padding: 0 12px 12px
+}
+
+.rb04-group {
+    padding: 16px 12px 6px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 700
+}
+
+.rb04 nav a {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 12px;
+    margin: 3px 0;
+    border-radius: 9px;
+    color: var(--ink);
+    text-decoration: none;
+    transition: background .18s, transform .18s
+}
+
+.rb04 nav a:hover {
+    background: var(--soft);
+    transform: translateX(2px)
+}
+
+.rb04 nav a.rb04-active {
+    background: var(--soft);
+    color: var(--accent);
+    font-weight: 700
+}
+
+.rb04 a {
+    color: var(--accent)
+}
+
+.rb04 main {
+    min-width: 0;
+    padding: clamp(16px, 3vw, 42px);
+    animation: rb04-enter .35s ease both
+}
+
+.rb04 h1 {
+    font-size: clamp(25px, 3vw, 36px);
+    margin: 6px 0 24px;
+    letter-spacing: -.8px
+}
+
+.rb04 h2 {
+    font-size: 20px;
+    margin: 0 0 10px
+}
+
+.rb04-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    padding: clamp(16px, 2.5vw, 30px);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow)
+}
+
+.rb04-form h2,
+.rb04-form p {
+    grid-column: 1/-1
+}
+
+.rb04-form p {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0
+}
+
+.rb04 label {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+    font-weight: 600;
+    text-transform: capitalize
+}
+
+.rb04 input,
+.rb04 select,
+.rb04 textarea,
+.rb04 button {
+    font: inherit;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel);
+    color: inherit;
+    min-width: 0
+}
+
+.rb04 input,
+.rb04 select,
+.rb04 textarea {
+    width: 100%;
+    font-weight: 400
+}
+
+.rb04 textarea {
+    min-height: 100px;
+    resize: vertical
+}
+
+.rb04 button {
+    cursor: pointer;
+    transition: background .2s, transform .2s
+}
+
+.rb04 button:hover {
+    background: var(--soft)
+}
+
+.rb04 :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px
+}
+
+.rb04-form>button {
+    background: #6335d8;
+    color: white;
+    border: 0;
+    font-weight: 700;
+    min-height: 46px
+}
+
+.rb04-form>button:hover {
+    background: #5127bd;
+    transform: translateY(-1px)
+}
+
+.rb04-record-title {
+    margin-top: 30px !important
+}
+
+.rb04-table {
+    overflow: auto;
+    max-width: 100%;
+    margin-top: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    background: var(--panel)
+}
+
+.rb04 table {
+    width: 100%;
+    min-width: 480px;
+    border-collapse: collapse;
+    background: var(--panel)
+}
+
+.rb04 td,
+.rb04 th {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere
+}
+
+.rb04 th {
+    background: var(--soft);
+    font-size: 13px
+}
+
+.rb04 tbody tr:hover {
+    background: var(--soft)
+}
+
+.rb04-delete {
+    display: inline-block;
+    margin: 5px 0 5px 12px
+}
+
+.rb04-delete button {
+    color: #b42342
+}
+
+.rb04-dark .rb04-delete button {
+    color: #ff9bad
+}
+
+.rb04 [role=alert] {
+    padding: 14px;
+    border: 1px solid #d65b65;
+    border-radius: 10px
+}
+
+.rb04-overlay {
+    display: none
+}
+
+.rb04.rb04-collapsed .rb04-layout {
+    grid-template-columns: 0 minmax(0, 1fr)
+}
+
+.rb04.rb04-collapsed nav {
+    visibility: hidden;
+    padding: 0
+}
+
+.rb04 .rb04-reveal {
+    animation: rb04-enter .45s ease both
+}
+
+@keyframes rb04-enter {
+    from {
+        opacity: 0;
+        transform: translateY(9px)
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0)
+    }
+}
+
+@media(max-width:1000px) {
+
+    .rb04-layout,
+    .rb04.rb04-collapsed .rb04-layout {
+        grid-template-columns: minmax(0, 1fr)
+    }
+
+    .rb04 nav,
+    .rb04.rb04-collapsed nav {
+        position: fixed;
+        top: var(--header);
+        bottom: 0;
+        left: 0;
+        width: min(290px, 85vw);
+        z-index: 25;
+        visibility: hidden;
+        transform: translateX(-100%);
+        transition: transform .25s, visibility .25s;
+        padding: 18px 14px
+    }
+
+    .rb04.rb04-menu-open nav {
+        visibility: visible;
+        transform: translateX(0)
+    }
+
+    .rb04.rb04-menu-open .rb04-overlay:not([hidden]) {
+        display: block;
+        position: fixed;
+        inset: var(--header) 0 0;
+        z-index: 24;
+        background: #10142588;
+        border: 0;
+        border-radius: 0
+    }
+
+    .rb04 header {
+        padding: 10px 14px
+    }
+}
+
+@media(max-width:600px) {
+    .rb04 {
+        --header: 64px
+    }
+
+    .rb04-form {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 15px
+    }
+
+    .rb04 header {
+        gap: 9px
+    }
+
+    .rb04 header strong {
+        font-size: 15px
+    }
+
+    .rb04 header small,
+    .rb04 #rb04-theme span {
+        display: none
+    }
+
+    .rb04-head-actions {
+        gap: 7px
+    }
+
+    .rb04 header button {
+        padding: 9px
+    }
+
+    .rb04 main {
+        padding: 16px 12px
+    }
+
+    .rb04 input,
+    .rb04 select,
+    .rb04 textarea {
+        font-size: 16px
+    }
+
+    .rb04-account {
+        font-size: 13px
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .rb04 * {
+        animation: none !important;
+        transition: none !important
+    }
+}
+
+/* Part 04.2: scoped controls and pagination */
+.rb04 .rb04-brand {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: 0
+}
+
+.rb04 .rb04-profile {
+    position: relative
+}
+
+.rb04 .rb04-profile summary,
+.rb04 .rb04-primary,
+.rb04 .rb04-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    text-decoration: none;
+    cursor: pointer;
+    font-weight: 600
+}
+
+.rb04 .rb04-profile summary {
+    list-style: none
+}
+
+.rb04 .rb04-profile summary::-webkit-details-marker {
+    display: none
+}
+
+.rb04 .rb04-profile-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    width: 210px;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow)
+}
+
+.rb04 .rb04-profile-menu a {
+    display: block;
+    padding: 10px;
+    text-decoration: none;
+    border-radius: 8px
+}
+
+.rb04 .rb04-profile-menu a:hover,
+.rb04 .rb04-action:hover {
+    background: var(--soft)
+}
+
+.rb04 .rb04-record-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 30px
+}
+
+.rb04 .rb04-record-bar h2 {
+    margin: 0
+}
+
+.rb04 .rb04-record-bar small {
+    color: var(--muted);
+    font-weight: 400
+}
+
+.rb04 .rb04-primary {
+    background: #6335d8;
+    color: #fff;
+    border-color: #6335d8
+}
+
+.rb04 .rb04-primary:hover {
+    background: #5127bd
+}
+
+.rb04 .rb04-empty {
+    text-align: center;
+    padding: 38px;
+    color: var(--muted)
+}
+
+.rb04 .rb04-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 18px 0;
+    color: var(--muted);
+    font-size: 13px
+}
+
+.rb04 .rb04-pages {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap
+}
+
+.rb04 .rb04-pages a {
+    display: grid;
+    place-items: center;
+    min-width: 38px;
+    min-height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    text-decoration: none
+}
+
+.rb04 .rb04-pages a:hover {
+    background: var(--soft)
+}
+
+.rb04 .rb04-pages a[aria-current=page] {
+    background: #6335d8;
+    color: white;
+    border-color: #6335d8
+}
+
+.rb04 nav {
+    scrollbar-color: var(--line) transparent
+}
+
+.rb04 nav::-webkit-scrollbar {
+    width: 5px
+}
+
+.rb04 nav::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 8px
+}
+
+.rb04 #rb04-editor {
+    scroll-margin-top: 90px
+}
+
+@media(max-width:600px) {
+    .rb04 .rb04-profile summary {
+        padding: 8px
+    }
+
+    .rb04 .rb04-profile summary span,
+    .rb04 .rb04-profile summary svg:last-child {
+        display: none
+    }
+
+    .rb04 .rb04-pagination {
+        justify-content: center
+    }
+
+    .rb04 .rb04-brand {
+        font-size: 14px
+    }
+}.rb04 .rb04-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:16px;margin:24px 0}.rb04 .rb04-stats article{border:1px solid #a3a3b344;border-radius:16px;padding:22px;border-inline-start:4px solid #8134df}.rb04 .rb04-stats strong{display:block;font-size:2rem;margin-top:12px}.rb04 .rb04-nav-group summary{cursor:pointer;padding:12px;list-style:none}.rb04 .rb04-nav-group summary::after{content:'+';float:right}.rb04 .rb04-nav-group[open] summary::after{content:'−'}.rb04 .rb04-nav-group a{animation:rb043-in .2s ease-out}@keyframes rb043-in{from{opacity:.5;transform:translateY(-3px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.rb04 .rb04-nav-group a{animation:none}}
+/* Rubani CRM: scoped visual system; no global selectors. */
+.rb04 {
+    margin: 0;
+    font: 15px/1.55 system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    --bg: #f5f6fb;
+    --panel: #fff;
+    --ink: #20243b;
+    --muted: #69718a;
+    --line: #e1e5ef;
+    --accent: #6335d8;
+    --soft: #eee9ff;
+    --shadow: 0 8px 28px #24315b0b;
+    --header: 72px;
+    color-scheme: light
+}
+
+.rb04.rb04-dark {
+    --bg: #111522;
+    --panel: #1c2232;
+    --ink: #eef0fa;
+    --muted: #aab4cb;
+    --line: #343d50;
+    --accent: #b5a0ff;
+    --soft: #30264c;
+    --shadow: 0 8px 28px #0002;
+    color-scheme: dark
+}
+
+.rb04 * {
+    box-sizing: border-box
+}
+
+.rb04 svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0
+}
+
+.rb04 header {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    min-height: var(--header);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line)
+}
+
+.rb04 header strong {
+    font-size: 19px;
+    letter-spacing: 1px
+}
+
+.rb04 header small {
+    color: var(--muted);
+    font-size: 12px
+}
+
+.rb04-head-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px
+}
+
+.rb04 header button,
+.rb04-account {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+    min-height: 44px
+}
+
+.rb04 #rb04-theme {
+    border-radius: 30px
+}
+
+.rb04 #rb04-theme svg {
+    transition: transform .3s
+}
+
+.rb04 #rb04-theme:hover svg {
+    transform: rotate(25deg)
+}
+
+.rb04 .rb04-moon,
+.rb04-dark .rb04-sun {
+    display: none
+}
+
+.rb04-dark .rb04-moon {
+    display: block
+}
+
+.rb04-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: calc(100vh - var(--header))
+}
+
+.rb04 nav {
+    position: sticky;
+    top: var(--header);
+    height: calc(100vh - var(--header));
+    height: calc(100dvh - var(--header));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 22px 14px;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    scrollbar-width: thin
+}
+
+.rb04-nav-title,
+.rb04-kicker {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    font-weight: 700
+}
+
+.rb04-nav-title {
+    padding: 0 12px 12px
+}
+
+.rb04-group {
+    padding: 16px 12px 6px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 700
+}
+
+.rb04 nav a {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 12px;
+    margin: 3px 0;
+    border-radius: 9px;
+    color: var(--ink);
+    text-decoration: none;
+    transition: background .18s, transform .18s
+}
+
+.rb04 nav a:hover {
+    background: var(--soft);
+    transform: translateX(2px)
+}
+
+.rb04 nav a.rb04-active {
+    background: var(--soft);
+    color: var(--accent);
+    font-weight: 700
+}
+
+.rb04 a {
+    color: var(--accent)
+}
+
+.rb04 main {
+    min-width: 0;
+    padding: clamp(16px, 3vw, 42px);
+    animation: rb04-enter .35s ease both
+}
+
+.rb04 h1 {
+    font-size: clamp(25px, 3vw, 36px);
+    margin: 6px 0 24px;
+    letter-spacing: -.8px
+}
+
+.rb04 h2 {
+    font-size: 20px;
+    margin: 0 0 10px
+}
+
+.rb04-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    padding: clamp(16px, 2.5vw, 30px);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow)
+}
+
+.rb04-form h2,
+.rb04-form p {
+    grid-column: 1/-1
+}
+
+.rb04-form p {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0
+}
+
+.rb04 label {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+    font-weight: 600;
+    text-transform: capitalize
+}
+
+.rb04 input,
+.rb04 select,
+.rb04 textarea,
+.rb04 button {
+    font: inherit;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel);
+    color: inherit;
+    min-width: 0
+}
+
+.rb04 input,
+.rb04 select,
+.rb04 textarea {
+    width: 100%;
+    font-weight: 400
+}
+
+.rb04 textarea {
+    min-height: 100px;
+    resize: vertical
+}
+
+.rb04 button {
+    cursor: pointer;
+    transition: background .2s, transform .2s
+}
+
+.rb04 button:hover {
+    background: var(--soft)
+}
+
+.rb04 :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px
+}
+
+.rb04-form>button {
+    background: #6335d8;
+    color: white;
+    border: 0;
+    font-weight: 700;
+    min-height: 46px
+}
+
+.rb04-form>button:hover {
+    background: #5127bd;
+    transform: translateY(-1px)
+}
+
+.rb04-record-title {
+    margin-top: 30px !important
+}
+
+.rb04-table {
+    overflow: auto;
+    max-width: 100%;
+    margin-top: 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    background: var(--panel)
+}
+
+.rb04 table {
+    width: 100%;
+    min-width: 480px;
+    border-collapse: collapse;
+    background: var(--panel)
+}
+
+.rb04 td,
+.rb04 th {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere
+}
+
+.rb04 th {
+    background: var(--soft);
+    font-size: 13px
+}
+
+.rb04 tbody tr:hover {
+    background: var(--soft)
+}
+
+.rb04-delete {
+    display: inline-block;
+    margin: 5px 0 5px 12px
+}
+
+.rb04-delete button {
+    color: #b42342
+}
+
+.rb04-dark .rb04-delete button {
+    color: #ff9bad
+}
+
+.rb04 [role=alert] {
+    padding: 14px;
+    border: 1px solid #d65b65;
+    border-radius: 10px
+}
+
+.rb04-overlay {
+    display: none
+}
+
+.rb04.rb04-collapsed .rb04-layout {
+    grid-template-columns: 0 minmax(0, 1fr)
+}
+
+.rb04.rb04-collapsed nav {
+    visibility: hidden;
+    padding: 0
+}
+
+.rb04 .rb04-reveal {
+    animation: rb04-enter .45s ease both
+}
+
+@keyframes rb04-enter {
+    from {
+        opacity: 0;
+        transform: translateY(9px)
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0)
+    }
+}
+
+@media(max-width:1000px) {
+
+    .rb04-layout,
+    .rb04.rb04-collapsed .rb04-layout {
+        grid-template-columns: minmax(0, 1fr)
+    }
+
+    .rb04 nav,
+    .rb04.rb04-collapsed nav {
+        position: fixed;
+        top: var(--header);
+        bottom: 0;
+        left: 0;
+        width: min(290px, 85vw);
+        z-index: 25;
+        visibility: hidden;
+        transform: translateX(-100%);
+        transition: transform .25s, visibility .25s;
+        padding: 18px 14px
+    }
+
+    .rb04.rb04-menu-open nav {
+        visibility: visible;
+        transform: translateX(0)
+    }
+
+    .rb04.rb04-menu-open .rb04-overlay:not([hidden]) {
+        display: block;
+        position: fixed;
+        inset: var(--header) 0 0;
+        z-index: 24;
+        background: #10142588;
+        border: 0;
+        border-radius: 0
+    }
+
+    .rb04 header {
+        padding: 10px 14px
+    }
+}
+
+@media(max-width:600px) {
+    .rb04 {
+        --header: 64px
+    }
+
+    .rb04-form {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 15px
+    }
+
+    .rb04 header {
+        gap: 9px
+    }
+
+    .rb04 header strong {
+        font-size: 15px
+    }
+
+    .rb04 header small,
+    .rb04 #rb04-theme span {
+        display: none
+    }
+
+    .rb04-head-actions {
+        gap: 7px
+    }
+
+    .rb04 header button {
+        padding: 9px
+    }
+
+    .rb04 main {
+        padding: 16px 12px
+    }
+
+    .rb04 input,
+    .rb04 select,
+    .rb04 textarea {
+        font-size: 16px
+    }
+
+    .rb04-account {
+        font-size: 13px
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .rb04 * {
+        animation: none !important;
+        transition: none !important
+    }
+}
+
+/* Part 04.2: scoped controls and pagination */
+.rb04 .rb04-brand {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: 0
+}
+
+.rb04 .rb04-profile {
+    position: relative
+}
+
+.rb04 .rb04-profile summary,
+.rb04 .rb04-primary,
+.rb04 .rb04-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    text-decoration: none;
+    cursor: pointer;
+    font-weight: 600
+}
+
+.rb04 .rb04-profile summary {
+    list-style: none
+}
+
+.rb04 .rb04-profile summary::-webkit-details-marker {
+    display: none
+}
+
+.rb04 .rb04-profile-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    width: 210px;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow)
+}
+
+.rb04 .rb04-profile-menu a {
+    display: block;
+    padding: 10px;
+    text-decoration: none;
+    border-radius: 8px
+}
+
+.rb04 .rb04-profile-menu a:hover,
+.rb04 .rb04-action:hover {
+    background: var(--soft)
+}
+
+.rb04 .rb04-record-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 30px
+}
+
+.rb04 .rb04-record-bar h2 {
+    margin: 0
+}
+
+.rb04 .rb04-record-bar small {
+    color: var(--muted);
+    font-weight: 400
+}
+
+.rb04 .rb04-primary {
+    background: #6335d8;
+    color: #fff;
+    border-color: #6335d8
+}
+
+.rb04 .rb04-primary:hover {
+    background: #5127bd
+}
+
+.rb04 .rb04-empty {
+    text-align: center;
+    padding: 38px;
+    color: var(--muted)
+}
+
+.rb04 .rb04-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 18px 0;
+    color: var(--muted);
+    font-size: 13px
+}
+
+.rb04 .rb04-pages {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap
+}
+
+.rb04 .rb04-pages a {
+    display: grid;
+    place-items: center;
+    min-width: 38px;
+    min-height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    text-decoration: none
+}
+
+.rb04 .rb04-pages a:hover {
+    background: var(--soft)
+}
+
+.rb04 .rb04-pages a[aria-current=page] {
+    background: #6335d8;
+    color: white;
+    border-color: #6335d8
+}
+
+.rb04 nav {
+    scrollbar-color: var(--line) transparent
+}
+
+.rb04 nav::-webkit-scrollbar {
+    width: 5px
+}
+
+.rb04 nav::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 8px
+}
+
+.rb04 #rb04-editor {
+    scroll-margin-top: 90px
+}
+
+@media(max-width:600px) {
+    .rb04 .rb04-profile summary {
+        padding: 8px
+    }
+
+    .rb04 .rb04-profile summary span,
+    .rb04 .rb04-profile summary svg:last-child {
+        display: none
+    }
+
+    .rb04 .rb04-pagination {
+        justify-content: center
+    }
+
+    .rb04 .rb04-brand {
+        font-size: 14px
+    }
+}.rb04 .rb04-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:16px;margin:24px 0}.rb04 .rb04-stats article{border:1px solid #a3a3b344;border-radius:16px;padding:22px;border-inline-start:4px solid #8134df}.rb04 .rb04-stats strong{display:block;font-size:2rem;margin-top:12px}.rb04 .rb04-nav-group summary{cursor:pointer;padding:12px;list-style:none}.rb04 .rb04-nav-group summary::after{content:'+';float:right}.rb04 .rb04-nav-group[open] summary::after{content:'−'}.rb04 .rb04-nav-group a{animation:rb043-in .2s ease-out}@keyframes rb043-in{from{opacity:.5;transform:translateY(-3px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.rb04 .rb04-nav-group a{animation:none}}
+.rb04 .rb04-filter{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}.rb04 .rb04-filter input,.rb04 .rb04-filter select{max-width:100%;width:auto;min-width:140px}.rb04 .rb04-toast{padding:14px 18px;border:1px solid #22a06b;border-radius:10px;margin-bottom:16px;animation:rb44-in .3s ease-out}@keyframes rb44-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.rb04 .rb04-toast{animation:none}}

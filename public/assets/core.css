@@ -1,0 +1,2 @@
+/* Core authentication layout; scoped to this standalone page. */
+main{max-width:720px;margin:32px auto;padding:16px;font:16px system-ui;color:#17243a}section{border:1px solid #dce2eb;border-radius:12px;padding:20px;margin:16px 0}label{display:block;margin:12px 0}input,select{display:block;box-sizing:border-box;width:100%;padding:10px;border:1px solid #aab5c4;border-radius:6px;font:inherit}button{background:#243e65;color:white;border:0;border-radius:6px;padding:12px 20px;font:inherit;cursor:pointer}
