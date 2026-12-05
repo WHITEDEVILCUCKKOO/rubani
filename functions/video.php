@@ -1,0 +1,23 @@
+<?php
+// Local private storage. Never accept a filesystem path from the browser.
+function rb5root(): string {return dirname(__DIR__).'/storage/videos';}
+function rb5dir(string $key): string {if(!preg_match('/^[a-f0-9]{32}$/D',$key)) throw new DomainException('Invalid key'); $p=rb5root().'/'.$key; if(!is_dir($p)&&!mkdir($p,0700,true)&&!is_dir($p)) throw new RuntimeException('Storage unavailable'); return $p;}
+function rb5session(int $uid,string $token): array {$r=one('SELECT s.* FROM upload_sessions s JOIN upload_batches b ON b.id=s.batch_id WHERE b.user_id=? AND s.token_hash=? AND s.expires_at>UTC_TIMESTAMP()',[$uid,hash('sha256',$token)]); if(!$r) throw new DomainException('Upload expired or unavailable'); return $r;}
+function rb5start(int $uid,int $lecture,string $name,int $size): array {
+ if($size<1||$size>5*1024**3||!preg_match('/\.(mp4|mov|webm|mkv)$/i',$name)||strlen($name)>191) throw new DomainException('Invalid video name or size');
+ $l=one('SELECT module_id FROM course_lectures WHERE id=?',[$lecture]); $p=one("SELECT id FROM storage_providers WHERE code='local' AND enabled=1"); if(!$l||!$p) throw new DomainException('Lecture or storage unavailable');
+ $token=bin2hex(random_bytes(32)); db()->begin_transaction(); try {run('INSERT INTO upload_batches(user_id,module_id) VALUES(?,?)',[$uid,$l['module_id']]); $b=db()->insert_id; run("INSERT INTO upload_sessions(batch_id,lecture_id,provider_id,token_hash,original_name,total_bytes,chunk_bytes,expires_at) VALUES(?,?,?,?,?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 DAY))",[$b,$lecture,$p['id'],hash('sha256',$token),$name,$size,1048576]); db()->commit();}catch(Throwable $e){db()->rollback();throw $e;} return ['token'=>$token];
+}
+function rb5key(array $s): string {return substr($s['token_hash'],0,32);}
+function rb5chunk(array $s,int $n,array $f): void {
+ if($s['status']!=='queued'||$n<0||$n>=ceil($s['total_bytes']/$s['chunk_bytes'])) throw new DomainException('Invalid chunk');
+ $expected=min((int)$s['chunk_bytes'],(int)$s['total_bytes']-$n*(int)$s['chunk_bytes']); if(($f['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($f['tmp_name'])||filesize($f['tmp_name'])!==$expected) throw new DomainException('Invalid chunk size');
+ $key=rb5key($s); $dir=rb5dir($key); $lock=fopen($dir.'/lock','c'); flock($lock,LOCK_EX); try { $fresh=one('SELECT status FROM upload_sessions WHERE id=?',[$s['id']]); if($fresh['status']!=='queued') throw new DomainException('Upload closed'); $hash=hash_file('sha256',$f['tmp_name']); $old=one('SELECT sha256 FROM upload_chunks WHERE upload_id=? AND chunk_no=?',[$s['id'],$n]); if($old&&$old['sha256']!==$hash) throw new DomainException('Chunk differs'); if(!move_uploaded_file($f['tmp_name'],$dir.'/chunk-'.$n)) throw new RuntimeException('Write failed'); run('INSERT INTO upload_chunks(upload_id,chunk_no,size_bytes,sha256,object_key) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE sha256=VALUES(sha256)',[$s['id'],$n,$expected,$hash,$key.'/chunk-'.$n]); } finally {flock($lock,LOCK_UN);fclose($lock);}
+}
+function rb5finish(array $s,int $uid): int {
+ $key=rb5key($s);$dir=rb5dir($key);$lock=fopen($dir.'/lock','c');flock($lock,LOCK_EX);try {
+ $fresh=one('SELECT * FROM upload_sessions WHERE id=?',[$s['id']]); if($fresh['video_id']) return (int)$fresh['video_id']; if($fresh['status']!=='queued') throw new DomainException('Upload closed');
+ $count=(int)ceil($s['total_bytes']/$s['chunk_bytes']); $out=fopen($dir.'/original','wb'); if(!$out) throw new RuntimeException('Write failed'); try {for($i=0;$i<$count;$i++){ $r=one('SELECT sha256 FROM upload_chunks WHERE upload_id=? AND chunk_no=?',[$s['id'],$i]);$path=$dir.'/chunk-'.$i;if(!$r||!is_file($path)||hash_file('sha256',$path)!==$r['sha256']) throw new DomainException('Missing or corrupt chunk');$in=fopen($path,'rb');stream_copy_to_stream($in,$out);fclose($in);}}finally{fclose($out);} if(filesize($dir.'/original')!=(int)$s['total_bytes']) throw new DomainException('Size mismatch');
+ db()->begin_transaction();try {run('INSERT INTO video_files(provider_id,object_key,key_hash,original_name,size_bytes,sha256,uploaded_by) VALUES(?,?,?,?,?,?,?)',[$s['provider_id'],$key.'/original',hash('sha256',$key.'/original'),$s['original_name'],$s['total_bytes'],hash_file('sha256',$dir.'/original'),$uid]);$id=db()->insert_id;run("INSERT INTO video_processing_jobs(video_id,job_type,available_at) VALUES(?,'hls',UTC_TIMESTAMP())",[$id]);run("UPDATE upload_sessions SET status='completed',video_id=? WHERE id=?",[$id,$s['id']]);run("UPDATE upload_batches SET status='completed' WHERE id=?",[$s['batch_id']]);db()->commit();}catch(Throwable $e){db()->rollback();throw $e;} for($i=0;$i<$count;$i++) unlink($dir.'/chunk-'.$i);return $id;
+ }finally{flock($lock,LOCK_UN);fclose($lock);}
+}
