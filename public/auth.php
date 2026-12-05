@@ -22,3 +22,7 @@ function hidden(string $action): void {echo '<input type="hidden" name="csrf" va
 <?php if(!local_password_only()): ?><section><h2>Request verification / password reset</h2><form method="post"><?php hidden('request');?><label>Email<input type="email" name="email" required></label><label>Purpose<select name="purpose"><option value="verify">Verify registration / resend</option><option value="reset">Forgot password</option></select></label><button>Send code</button></form></section>
 <section><h2>Enter email code</h2><form method="post"><?php hidden('verify');?><label>Six-digit code<input name="code" inputmode="numeric" pattern="[0-9]{6}" required autocomplete="one-time-code"></label><button>Verify</button></form></section>
 <?php endif; ?><?php if(isset($_SESSION['reset'])): ?><section><h2>New password</h2><form method="post"><?php hidden('reset');?><label>Password<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><button>Update password</button></form></section><?php endif; endif; ?></main></body></html>
+
+
+
+    
