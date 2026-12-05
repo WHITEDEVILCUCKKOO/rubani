@@ -9,47 +9,68 @@ if (!$u || !privileged((int)$u['id'])) {
 $modules = array_filter(crm_modules(), fn($m) => allowed((int)$u['id'], $m[0] . '.view'));
 $t = is_string($_GET['module'] ?? null) ? $_GET['module'] : 'dashboard';
 $dashboard = $t === 'dashboard';
-if (!$dashboard && !isset($modules[$t])) { http_response_code(403); exit('No module access'); }
-if ($dashboard && $_SERVER['REQUEST_METHOD'] === 'POST') { http_response_code(405); exit; }
-if (!$dashboard) {
-if (!isset($modules[$t])) {
+if (!$dashboard && !isset($modules[$t])) {
     http_response_code(403);
     exit('No module access');
 }
-$m = $modules[$t];
-$id = max(0, (int)($_GET['id'] ?? 0));
-$error = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    try {
-        crm_save($u, $t, $m, $id);
-        $_SESSION['rb04_saved'] = true;
-        header('Location: crm.php?module=' . rawurlencode($t));
-        exit;
-    } catch (DomainException $e) {
-        $error = $e->getMessage();
-    } catch (Throwable $e) {
-        error_log($e->getMessage());
-        $error = 'Save failed. Check duplicate values or linked records.';
+if ($dashboard && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    http_response_code(405);
+    exit;
+}
+if (!$dashboard) {
+    if (!isset($modules[$t])) {
+        http_response_code(403);
+        exit('No module access');
     }
-}
-$record = $id ? one("SELECT * FROM `$t` WHERE id=?", [$id]) : [];
-if ($id && !$record) {
-    http_response_code(404);
-    exit('Record not found');
-}
-// Count and paginate every allowlisted CRM module on the server.
-$q = is_string($_GET['q'] ?? null) ? substr(trim($_GET['q']),0,150) : '';
-$status = is_string($_GET['status'] ?? null) ? $_GET['status'] : '';
-$clauses=[]; $args=[];
-if ($q !== '') { $searchCols=array_intersect(array_keys($m[1]), ['name','title','slug','label','value','platform','slot','description','address']); $parts=['CAST(id AS CHAR) LIKE ?']; $args[]='%'.$q.'%'; foreach($searchCols as $col){$parts[]="`$col` LIKE ?";$args[]='%'.$q.'%';} $clauses[]='('.implode(' OR ',$parts).')'; }
-$filterKey=isset($m[1]['status'])?'status':(isset($m[1]['active'])?'active':null);
-if($filterKey && in_array($status,$m[1][$filterKey],true)){ $clauses[]="`$filterKey`=?";$args[]=$status; }
-$where=$clauses?' WHERE '.implode(' AND ',$clauses):'';
-$total = (int)one("SELECT COUNT(*) AS n FROM `$t`$where",$args)['n'];
-$pages = max(1, (int)ceil($total / 20));
-$page = max(1, min($pages, (int)($_GET['page'] ?? 1)));
-$offset = ($page - 1) * 20;
-$rows = run("SELECT * FROM `$t`$where ORDER BY id DESC LIMIT 20 OFFSET ?", [...$args,$offset])->get_result();
+    $m = $modules[$t];
+    $id = max(0, (int)($_GET['id'] ?? 0));
+    $error = '';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        try {
+            crm_save($u, $t, $m, $id);
+            $_SESSION['rb04_saved'] = true;
+            header('Location: crm.php?module=' . rawurlencode($t));
+            exit;
+        } catch (DomainException $e) {
+            $error = $e->getMessage();
+        } catch (Throwable $e) {
+            error_log($e->getMessage());
+            $error = 'Save failed. Check duplicate values or linked records.';
+        }
+    }
+    $record = $id ? one("SELECT * FROM `$t` WHERE id=?", [$id]) : [];
+    if ($id && !$record) {
+        http_response_code(404);
+        exit('Record not found');
+    }
+    // Count and paginate every allowlisted CRM module on the server.
+    $q = is_string($_GET['q'] ?? null) ? substr(trim($_GET['q']), 0, 150) : '';
+    $status = is_string($_GET['status'] ?? null) ? $_GET['status'] : '';
+    $clauses = [];
+    $args = [];
+    if ($q !== '') {
+        $searchCols = array_intersect(array_keys($m[1]), ['name', 'title', 'slug', 'label', 'value', 'platform', 'slot', 'description', 'address']);
+        $parts = ['CAST(id AS CHAR) LIKE ?'];
+        $args[] = '%' . $q . '%';
+        foreach ($searchCols as $col) {
+            $parts[] = "`$col` LIKE ?";
+            $args[] = '%' . $q . '%';
+        }
+        $clauses[] = '(' . implode(' OR ', $parts) . ')';
+    }
+    $filterKey = isset($m[1]['status']) ? 'status' : (isset($m[1]['active']) ? 'active' : null);
+    if ($filterKey && in_array($status, $m[1][$filterKey], true)) {
+        $clauses[] = "`$filterKey`=?";
+        $args[] = $status;
+    }
+    $where = $clauses ? ' WHERE ' . implode(' AND ', $clauses) : '';
+    $total = (int)one("SELECT COUNT(*) AS n FROM `$t`$where", $args)['n'];
+    $pages = max(1, (int)ceil($total / 20));
+    $page = max(1, min($pages, (int)($_GET['page'] ?? 1)));
+    $offset = ($page - 1) * 20;
+    $hasSort = isset($m[1]['sort_order']);
+    $order = $hasSort ? 'sort_order ASC, id ASC' : 'id DESC';
+    $rows = run("SELECT * FROM `$t`$where ORDER BY $order LIMIT 20 OFFSET ?", [...$args, $offset])->get_result();
 }
 $siteName = json_decode((string)(one("SELECT setting_value FROM website_settings WHERE setting_key=?", ['site_name'])['setting_value'] ?? 'null'), true);
 if (!is_string($siteName) || trim($siteName) === '') $siteName = 'My Rubani Project';
@@ -68,6 +89,8 @@ $edit = !$dashboard && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.creat
     <title><?= h($siteName) ?> – Management</title>
     <link rel="stylesheet" href="assets/crm.css">
     <script src="assets/crm.js" defer></script>
+    <link rel="stylesheet" href="assets/crm-banner.css">
+    <script src="assets/crm-banner.js" defer></script>
 </head>
 
 <body class="rb04">
@@ -87,62 +110,103 @@ $edit = !$dashboard && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.creat
                     </svg><span><?= h((string)($u['username'] ?? 'Account')) ?></span><svg viewBox="0 0 24 24">
                         <path d="m6 9 6 6 6-6" />
                     </svg></summary>
-                <div class="rb04-profile-menu"><a href="index.php">My account / sign out</a></div>
+                <div class="rb04-profile-menu"><a href="auth.php">My account / sign out</a></div>
             </details>
         </div>
     </header>
     <div class="rb04-layout"><button class="rb04-overlay" type="button" aria-label="Close navigation" hidden></button>
         <nav id="rb04-nav" aria-label="CRM modules">
-            <div class="rb04-nav-title">WORKSPACE</div><a href="?module=dashboard" class="<?= $dashboard ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Dashboard</span></a><?php $lastGroup = '';
-                                                        foreach ($modules as $key => $mod): $group = in_array($key, ['categories', 'subcategories', 'courses', 'course_modules', 'course_lectures'], true) ? 'Learning' : (in_array($key, ['event_categories', 'events', 'offers'], true) ? 'Marketing' : 'Website & settings');
-                                                            if ($group !== $lastGroup): if ($lastGroup !== '') echo '</details>'; $lastGroup = $group; ?><details class="rb04-nav-group" open><summary class="rb04-group"><?= h($group) ?></summary><?php endif; ?><a class="<?= $key === $t ? 'rb04-active' : '' ?>" <?= $key === $t ? 'aria-current="page"' : '' ?> href="?module=<?= h($key) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><?php if ($group === 'Learning'): ?>
+            <div class="rb04-nav-title">WORKSPACE</div><a href="?module=dashboard" class="<?= $dashboard ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24">
+                    <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+                </svg><span>Dashboard</span></a><?php if (allowed((int)$u['id'], 'videos.view')): ?><a href="videos.php" class="<?= !empty($rb5page) ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24">
+                        <rect x="3" y="5" width="18" height="14" rx="3" />
+                        <path d="m10 9 5 3-5 3z" />
+                    </svg><span>Video Manager</span></a><?php endif; ?><?php $lastGroup = '';
+                                                                        foreach ($modules as $key => $mod): $group = in_array($key, ['categories', 'subcategories', 'courses', 'course_modules', 'course_lectures'], true) ? 'Learning' : (in_array($key, ['event_categories', 'events', 'offers'], true) ? 'Marketing' : 'Website & settings');
+                                                                            if ($group !== $lastGroup): if ($lastGroup !== '') echo '</details>';
+                                                                                $lastGroup = $group; ?><details class="rb04-nav-group" open>
+                    <summary class="rb04-group"><?= h($group) ?></summary><?php endif; ?><a class="<?= $key === $t ? 'rb04-active' : '' ?>" <?= $key === $t ? 'aria-current="page"' : '' ?> href="?module=<?= h($key) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><?php if ($group === 'Learning'): ?>
                             <path d="M4 5h16v14H4zM8 9h8M8 13h5" /><?php elseif ($group === 'Marketing'): ?>
                             <path d="M4 10v4h4l10 5V5L8 10zM8 14l2 6" /><?php else: ?>
                             <rect x="4" y="4" width="16" height="16" rx="3" />
                             <path d="M4 9h16M9 9v11" /><?php endif ?>
-                    </svg><span><?= h(ucwords(str_replace('_', ' ', $key))) ?></span></a><?php endforeach; if ($lastGroup !== '') echo '</details>'; ?>
+                    </svg><span><?= h(ucwords(str_replace('_', ' ', $key))) ?></span></a><?php endforeach;
+                                                                                        if ($lastGroup !== '') echo '</details>'; ?>
         </nav>
         <main><?php if (!empty($_SESSION['rb04_saved'])): unset($_SESSION['rb04_saved']); ?><div class="rb04-toast" role="status">Saved successfully.</div><?php endif ?>
             <div class="rb04-kicker">MANAGEMENT / WORKSPACE</div>
-            <?php if ($dashboard): ?><h1>Dashboard</h1><div class="rb04-stats"><?php foreach (['Courses'=>['courses.view','SELECT COUNT(*) AS n FROM courses'],'Published courses'=>['courses.view',"SELECT COUNT(*) AS n FROM courses WHERE status='published'"],'Categories'=>['categories.view','SELECT COUNT(*) AS n FROM categories'],'Orders'=>['orders.view','SELECT COUNT(*) AS n FROM orders'],'Enrollments'=>['enrollments.view','SELECT COUNT(*) AS n FROM enrollments']] as $label=>$stat): if (!allowed((int)$u['id'],$stat[0])) continue; ?><article><span><?= h($label) ?></span><strong><?= (int)one($stat[1])['n'] ?></strong></article><?php endforeach ?></div><p>Choose a module from the sidebar to manage records.</p><?php else: ?>
-            <h1><?= h(ucwords(str_replace('_', ' ', $t))) ?></h1><?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif ?><?php if ($edit): ?><form method="post" class="rb04-form" id="rb04-editor">
-                    <h2><?= $id ? 'Edit' : 'Add' ?> record</h2><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="save"><?php foreach ($m[1] as $k => $type): $v = (string)($record[$k] ?? '');
-                                                                                                                                                                        $base = is_string($type) ? ltrim($type, '?') : '';
-if ($base==='date' && $v!=='') $v=(new DateTimeImmutable($v,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('Y-m-d\TH:i');
-if (str_ends_with($k,'_minor') && $v!=='') $v=number_format((int)$v/100,2,'.',''); ?><label><?= h(str_ends_with($k,'_minor') ? str_replace('_',' ',substr($k,0,-6)).' (₹)' : str_replace('_',' ',preg_replace('/_id$/','',$k))) ?><?php if (is_array($type)): ?><select name="<?= h($k) ?>"><?php foreach (array_unique([...$type, ...($v !== '' ? [$v] : [])]) as $opt): ?><option value="<?= h($opt) ?>" <?= $v === $opt ? 'selected' : '' ?>><?= h($opt === '0' ? 'Inactive / No' : ($opt === '1' ? 'Active / Yes' : $opt)) ?></option><?php endforeach ?></select><?php elseif (str_starts_with($base,'ref:')): $ref=substr($base,4); $labels=['categories'=>'name','subcategories'=>'name','courses'=>'title','course_modules'=>'title','event_categories'=>'name','navigation_menus'=>'name','media_library'=>'object_key']; $col=$labels[$ref]; $refPerm=crm_modules()[$ref][0] ?? 'media'; $options=allowed((int)$u['id'],$refPerm.'.view') ? run("SELECT id, `$col` AS label".($ref==='subcategories'?', category_id':'')." FROM `$ref` ORDER BY `$col`,id",[])->get_result() : null; ?><select name="<?= h($k) ?>" <?= str_starts_with($type,'?')?'':'required' ?>><option value="">Select <?= h(str_replace('_id','',$k)) ?></option><?php $found=false; if($options) while($o=$options->fetch_assoc()): $found=$found||$v===(string)$o['id']; ?><option value="<?= (int)$o['id'] ?>" data-category="<?= (int)($o['category_id']??0) ?>" <?= $v===(string)$o['id']?'selected':'' ?>><?= h($o['label']) ?></option><?php endwhile; if(!$found && $v!==''): ?><option selected value="<?= h($v) ?>">Current reference #<?= h($v) ?></option><?php endif ?></select><?php elseif ($base === 'body'): ?><textarea name="<?= h($k) ?>"><?= h($v) ?></textarea><?php else: ?> <input name="<?= h($k) ?>" type="<?= $base === 'date' ? 'datetime-local' : 'text' ?>" value="<?= h($base === 'date' ? str_replace(' ', 'T', substr($v, 0, 16)) : $v) ?>" <?= str_starts_with($type, '?') ? '' : 'required' ?>><?php endif ?></label><?php endforeach ?><p>Dates: India (IST). Price fields marked ₹ accept rupees. Offer discount value remains paise for fixed discounts and basis points for percent (100 = 1%).</p><button>Save</button>
-                </form><?php endif ?><div class="rb04-record-bar">
-                <h2>Records <small>(<?= $total ?>)</small></h2><?php if (allowed((int)$u['id'], $m[0] . '.create')): ?><a class="rb04-primary" href="?module=<?= h($t) ?>#rb04-editor"><svg viewBox="0 0 24 24">
-                            <path d="M12 5v14M5 12h14" />
-                        </svg>New record</a><?php endif ?>
-            </div>
-            <form method="get" class="rb04-filter"><input type="hidden" name="module" value="<?= h($t) ?>"><input name="q" placeholder="Search records" value="<?= h($q) ?>"><?php if($filterKey): ?><select name="status"><option value="">All statuses</option><?php foreach($m[1][$filterKey] as $opt): ?><option value="<?= h($opt) ?>" <?= $status===$opt?'selected':'' ?>><?= h($opt==='1'?'Active':($opt==='0'?'Inactive':$opt)) ?></option><?php endforeach ?></select><?php endif ?><button>Filter</button><a href="?module=<?= h($t) ?>">Reset</a></form><div class="rb04-table">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Record</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody><?php if (!$total): ?><tr>
-                                <td colspan="3" class="rb04-empty">No records found.</td>
-                            </tr><?php endif;
-                                while ($r = $rows->fetch_assoc()): ?><tr>
-                                <td><?= h((string)$r['id']) ?></td>
-                                <td><?= h((string)($r['title'] ?? $r['name'] ?? $r['label'] ?? $r['value'] ?? $r['slot'] ?? $r['platform'] ?? '')) ?></td>
-                                <td><a class="rb04-action" href="?module=<?= h($t) ?>&amp;id=<?= (int)$r['id'] ?>#rb04-editor"><svg viewBox="0 0 24 24">
-                                            <path d="m4 16 12-12 4 4L8 20H4z" />
-                                        </svg>Open</a><?php if (allowed((int)$u['id'], $m[0] . '.delete')): ?><form method="post" action="?module=<?= h($t) ?>&amp;id=<?= (int)$r['id'] ?>" class="rb04-delete"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><button name="action" value="delete">Remove / archive</button></form><?php endif ?></td>
-                            </tr><?php endwhile ?></tbody>
-                </table>
-            </div>
-            <div class="rb04-pagination"><span>Showing <?= $total ? $offset + 1 : 0 ?>–<?= min($offset + 20, $total) ?> of <?= $total ?> records</span><?php if ($pages > 1): ?><div class="rb04-pages" role="navigation" aria-label="Record pages"><?php if ($page > 1): ?><a href="<?= h(rb04_page_link($t, $page - 1)) ?>" aria-label="Previous page">‹</a><?php endif;
-                                                                                                                                                                                                                                                                                                                                $nums = array_unique([1, ...range(max(1, $page - 2), min($pages, $page + 2)), $pages]);
-                                                                                                                                                                                                                                                                                                                                $prev = 0;
-                                                                                                                                                                                                                                                                                                                                foreach ($nums as $n): if ($prev && $n > $prev + 1): ?><span>…</span><?php endif; ?><a href="<?= h(rb04_page_link($t, $n)) ?>" <?= $n === $page ? 'aria-current="page"' : '' ?>><?= $n ?></a><?php $prev = $n;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    endforeach;
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    if ($page < $pages): ?><a href="<?= h(rb04_page_link($t, $page + 1)) ?>" aria-label="Next page">›</a><?php endif ?></div><?php endif ?></div>
-        <?php endif ?>
+            <?php if ($dashboard): ?><h1>Dashboard</h1>
+                <div class="rb04-stats"><?php foreach (['Courses' => ['courses.view', 'SELECT COUNT(*) AS n FROM courses'], 'Published courses' => ['courses.view', "SELECT COUNT(*) AS n FROM courses WHERE status='published'"], 'Categories' => ['categories.view', 'SELECT COUNT(*) AS n FROM categories'], 'Orders' => ['orders.view', 'SELECT COUNT(*) AS n FROM orders'], 'Enrollments' => ['enrollments.view', 'SELECT COUNT(*) AS n FROM enrollments']] as $label => $stat): if (!allowed((int)$u['id'], $stat[0])) continue; ?><article><span><?= h($label) ?></span><strong><?= (int)one($stat[1])['n'] ?></strong></article><?php endforeach ?></div>
+                <p>Choose a module from the sidebar to manage records.</p><?php else: ?>
+                <h1><?= h(ucwords(str_replace('_', ' ', $t))) ?></h1><?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif ?><?php if ($edit): ?><form method="post" enctype="multipart/form-data" class="rb04-form" id="rb04-editor">
+                        <h2><?= $id ? 'Edit' : 'Add' ?> record</h2><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="save"><?php foreach ($m[1] as $k => $type): $v = (string)($record[$k] ?? ($k === 'sort_order' ? '0' : ''));
+                                                                                                                                                                                    $base = is_string($type) ? ltrim($type, '?') : '';
+                                                                                                                                                                                    if ($base === 'date' && $v !== '') $v = (new DateTimeImmutable($v, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('Y-m-d\TH:i');
+                                                                                                                                                                                    if (str_ends_with($k, '_minor') && $v !== '') $v = number_format((int)$v / 100, 2, '.', ''); ?><label><?= h(str_ends_with($k, '_minor') ? str_replace('_', ' ', substr($k, 0, -6)) . ' (₹)' : str_replace('_', ' ', preg_replace('/_id$/', '', $k))) ?><?php if (is_array($type)): ?><select name="<?= h($k) ?>"><?php foreach (array_unique([...$type, ...($v !== '' ? [$v] : [])]) as $opt): ?><option value="<?= h($opt) ?>" <?= $v === $opt ? 'selected' : '' ?>><?= h(
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                ($t === 'website_contacts' && $k === 'slot')
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    ? 'Slot ' . $opt
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    : ($opt === '0'
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        ? 'Inactive / No'
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        : ($opt === '1' ? 'Active / Yes' : $opt))
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ) ?></option><?php endforeach ?></select><?php elseif (str_starts_with($base, 'ref:')): $ref = substr($base, 4);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                $labels = ['categories' => 'name', 'subcategories' => 'name', 'courses' => 'title', 'course_modules' => 'title', 'event_categories' => 'name', 'navigation_menus' => 'name', 'media_library' => 'object_key'];
+                                                                                                                                                                                                                                                                                                                                                                                                                                                $col = $labels[$ref];
+                                                                                                                                                                                                                                                                                                                                                                                                                                                $refPerm = crm_modules()[$ref][0] ?? 'media';
+                                                                                                                                                                                                                                                                                                                                                                                                                                                $options = allowed((int)$u['id'], $refPerm . '.view') ? run("SELECT id, `$col` AS label" . ($ref === 'subcategories' ? ', category_id' : '') . " FROM `$ref` ORDER BY `$col`,id", [])->get_result() : null; ?><select name="<?= h($k) ?>" <?= str_starts_with($type, '?') || ($t === 'website_branding' && $k === 'media_id') ? '' : 'required' ?>>
+                                    <option value="">Select <?= h(str_replace('_id', '', $k)) ?></option><?php $found = false;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                if ($options) while ($o = $options->fetch_assoc()): $found = $found || $v === (string)$o['id']; ?><option value="<?= (int)$o['id'] ?>" data-category="<?= (int)($o['category_id'] ?? 0) ?>" <?= $v === (string)$o['id'] ? 'selected' : '' ?>><?= h($o['label']) ?></option><?php endwhile;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                if (!$found && $v !== ''): ?><option selected value="<?= h($v) ?>">Current reference #<?= h($v) ?></option><?php endif ?>
+                                </select><?php elseif ($base === 'body'): ?><textarea name="<?= h($k) ?>"><?= h($v) ?></textarea><?php else: ?> <input name="<?= h($k) ?>" type="<?= $base === 'date' ? 'datetime-local' : 'text' ?>" value="<?= h($base === 'date' ? str_replace(' ', 'T', substr($v, 0, 16)) : $v) ?>" <?= str_starts_with($type, '?') ? '' : 'required' ?>><?php endif ?></label><?php endforeach ?><?php if (in_array($t,['courses','website_branding','website_banners'],true) && allowed((int)$u['id'],'media.create')): ?>
+<label><?= $t === 'courses' ? 'Upload course thumbnail' : ($t === 'website_banners' ? 'Upload banner image' : 'Upload logo image') ?><input type="file" name="rb06_image" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG, WebP • max 5 MB. New upload replaces selected image.</small></label>
+<?php if ($t === 'website_banners'): ?>
+<div class="rb065-preview" data-rb065-preview><?php if ($id): ?><div><strong>Current image</strong><?php if (!empty($record['media_id'])): ?><img src="/public-image.php?id=<?= (int)$record['media_id'] ?>" alt="Current banner"><?php else: ?><p>No current image</p><?php endif ?></div><?php endif ?><div><strong>New image preview</strong><canvas width="480" height="270" hidden></canvas><p data-rb065-note>Select a new image</p></div></div>
+<?php endif ?>
+<?php if ($t === 'website_branding'): ?><p>Use slot <strong>logo</strong> for the shared header and footer logo. Edit the existing logo record to replace it.</p><?php endif; ?>
+<?php endif; ?><?php if ($t === 'website_banners'): $bc = json_decode((string)($record['config'] ?? '{}'),true) ?: []; ?><label>Button text<input name="banner_button_text" maxlength="100" value="<?= h($bc['button_text'] ?? 'Explore Courses') ?>"></label><label>Button URL<input name="banner_button_url" maxlength="500" value="<?= h($bc['button_url'] ?? '/courses.php') ?>"></label><?php endif ?><p>Dates: India (IST). Price fields marked ₹ accept rupees. Offer discount value remains paise for fixed discounts and basis points for percent (100 = 1%).</p><button><?= $id ? 'Update' : 'Save' ?></button>
+                    </form><?php endif ?><div class="rb04-record-bar">
+                    <h2>Records <small>(<?= $total ?>)</small></h2><?php if (allowed((int)$u['id'], $m[0] . '.create')): ?><a class="rb04-primary" href="?module=<?= h($t) ?>#rb04-editor"><svg viewBox="0 0 24 24">
+                                <path d="M12 5v14M5 12h14" />
+                            </svg>New record</a><?php endif ?>
+                </div>
+                <form method="get" class="rb04-filter"><input type="hidden" name="module" value="<?= h($t) ?>"><input name="q" placeholder="Search records" value="<?= h($q) ?>"><?php if ($filterKey): ?><select name="status">
+                            <option value="">All statuses</option><?php foreach ($m[1][$filterKey] as $opt): ?><option value="<?= h($opt) ?>" <?= $status === $opt ? 'selected' : '' ?>><?= h($opt === '1' ? 'Active' : ($opt === '0' ? 'Inactive' : $opt)) ?></option><?php endforeach ?>
+                        </select><?php endif ?><button>Filter</button><a href="?module=<?= h($t) ?>">Reset</a></form>
+                <div class="rb04-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Record</th>
+                                <?php if ($t === 'website_banners'): ?><th>Image</th><?php endif ?>
+                                <?php if ($hasSort): ?><th>Sort Order</th><?php endif ?>
+                                <?php if ($filterKey): ?><th>Status</th><?php endif ?>
+                                <?php if ($t === 'website_banners'): ?><th>Schedule (IST)</th><?php endif ?>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody><?php if (!$total): ?><tr>
+                                    <td colspan="<?= 3 + (int)$hasSort + (int)(bool)$filterKey + ($t === 'website_banners' ? 2 : 0) ?>" class="rb04-empty">No records found.</td>
+                                </tr><?php endif;
+                                                                            while ($r = $rows->fetch_assoc()): ?><tr>
+                                    <td><?= h((string)$r['id']) ?></td>
+                                    <td><?= h((string)($r['title'] ?? $r['name'] ?? $r['label'] ?? $r['value'] ?? $r['slot'] ?? $r['platform'] ?? '')) ?></td>
+                                    <?php if ($t === 'website_banners'): ?><td><?php if ($r['media_id']): ?><img class="rb065-thumb" src="/public-image.php?id=<?= (int)$r['media_id'] ?>" alt="Banner"><?php else: ?>—<?php endif ?></td><?php endif ?>
+                                    <?php if ($hasSort): ?><td><?= (int)$r['sort_order'] ?></td><?php endif ?>
+                                    <?php if ($filterKey): $sv=(string)$r[$filterKey]; $sl=$filterKey==='active'?($sv==='1'?'Active':'Inactive'):ucfirst($sv); if ($t==='website_banners' && $sv==='published') { $now=gmdate('Y-m-d H:i:s'); $sl=(!empty($r['ends_at']) && $r['ends_at'] <= $now)?'Expired':((!empty($r['starts_at']) && $r['starts_at'] > $now)?'Scheduled':'Active'); } ?><td><span class="rb065-status <?= in_array($sl,['Active','Published'],true)?'rb065-on':'' ?>"><?= h($sl) ?></span><?php if ($t==='website_banners' && $sv==='published'): ?><small>Published</small><?php endif ?></td><?php endif ?>
+                                    <?php if ($t==='website_banners'): ?><td><?php foreach (['starts_at','ends_at'] as $dk): ?><div><?= empty($r[$dk])?'—':h((new DateTimeImmutable($r[$dk],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('d M Y H:i')) ?></div><?php endforeach ?></td><?php endif ?>
+                                    <td><a class="rb04-action" href="?module=<?= h($t) ?>&amp;id=<?= (int)$r['id'] ?>#rb04-editor"><svg viewBox="0 0 24 24">
+                                                <path d="m4 16 12-12 4 4L8 20H4z" />
+                                            </svg>Open</a><?php if (allowed((int)$u['id'], $m[0] . '.delete')): ?><form method="post" action="?module=<?= h($t) ?>&amp;id=<?= (int)$r['id'] ?>" class="rb04-delete"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><button name="action" value="delete">Remove / archive</button></form><?php endif ?></td>
+                                </tr><?php endwhile ?></tbody>
+                    </table>
+                </div>
+                <div class="rb04-pagination"><span>Showing <?= $total ? $offset + 1 : 0 ?>–<?= min($offset + 20, $total) ?> of <?= $total ?> records</span><?php if ($pages > 1): ?><div class="rb04-pages" role="navigation" aria-label="Record pages"><?php if ($page > 1): ?><a href="<?= h(rb04_page_link($t, $page - 1)) ?>" aria-label="Previous page">‹</a><?php endif;
+                                                                                                                                                                                                                                                                                                                                                                $nums = array_unique([1, ...range(max(1, $page - 2), min($pages, $page + 2)), $pages]);
+                                                                                                                                                                                                                                                                                                                                                                $prev = 0;
+                                                                                                                                                                                                                                                                                                                                                                foreach ($nums as $n): if ($prev && $n > $prev + 1): ?><span>…</span><?php endif; ?><a href="<?= h(rb04_page_link($t, $n)) ?>" <?= $n === $page ? 'aria-current="page"' : '' ?>><?= $n ?></a><?php $prev = $n;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            endforeach;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            if ($page < $pages): ?><a href="<?= h(rb04_page_link($t, $page + 1)) ?>" aria-label="Next page">›</a><?php endif ?></div><?php endif ?></div>
+            <?php endif ?>
         </main>
     </div>
 </body>

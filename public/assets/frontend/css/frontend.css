@@ -1,0 +1,230 @@
+/* MY RUBANI - PUBLIC FRONTEND */
+
+.rb06-site {
+    --rb06-primary: #7914ce;
+    --rb06-bg: #f8f9fc;
+    --rb06-surface: #ffffff;
+    --rb06-text: #202039;
+    --rb06-border: #e1e4ed;
+
+    margin: 0;
+    background: var(--rb06-bg);
+    color: var(--rb06-text);
+    font-family: "Poppins", sans-serif;
+    min-height: 100vh;
+}
+
+.rb06-site.rb06-dark {
+    --rb06-bg: #15121e;
+    --rb06-surface: #211b2e;
+    --rb06-text: #f3efff;
+    --rb06-border: #393147;
+}
+
+.rb06-site * {
+    box-sizing: border-box;
+}
+
+.rb06-container {
+    width: min(94%, 1320px);
+    margin-inline: auto;
+}
+
+.rb06-header {
+    background: var(--rb06-surface);
+    border-bottom: 1px solid var(--rb06-border);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+
+.rb06-topbar {
+    background: #241638;
+    color: #fff;
+    padding: 10px 0;
+}
+
+.rb06-top-inner,
+.rb06-contact-links,
+.rb06-social-links,
+.rb06-navbar,
+.rb06-nav,
+.rb06-actions {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.rb06-top-inner,
+.rb06-navbar {
+    justify-content: space-between;
+}
+
+.rb06-topbar a {
+    color: #fff;
+    text-decoration: none;
+    font-size: 12px;
+}
+
+.rb06-navbar {
+    min-height: 80px;
+    position: relative;
+}
+
+.rb06-logo {
+    font-size: 25px;
+    font-weight: 800;
+    color: var(--rb06-text);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.rb06-logo span {
+    color: #a044ed;
+}
+
+.rb06-nav a {
+    color: var(--rb06-text);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    transition: color .2s;
+}
+
+.rb06-nav a:hover {
+    color: #a044ed;
+}
+
+.rb06-primary {
+    background: var(--rb06-primary);
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 8px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.rb06-actions button {
+    background: var(--rb06-surface);
+    color: var(--rb06-text);
+    border: 1px solid var(--rb06-border);
+    padding: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+#rb06-menu {
+    display: none;
+}
+
+.rb06-main {
+    min-height: 60vh;
+    padding: 60px 0;
+}
+
+.rb06-footer {
+    background: #241638;
+    color: #fff;
+    padding-top: 55px;
+}
+
+.rb06-footer-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 30px;
+    padding-bottom: 40px;
+}
+
+.rb06-footer h2,
+.rb06-footer h3,
+.rb06-footer h4 {
+    margin-top: 0;
+}
+
+.rb06-footer a {
+    display: block;
+    color: #d7cce6;
+    text-decoration: none;
+    margin-bottom: 12px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.rb06-footer p {
+    color: #d7cce6;
+    line-height: 1.7;
+}
+
+.rb06-footer .rb06-social-links {
+    flex-wrap: wrap;
+}
+
+.rb06-copyright {
+    text-align: center;
+    border-top: 1px solid #493958;
+    padding: 20px;
+    font-size: 13px;
+}
+
+@media (max-width: 1024px) {
+
+    #rb06-menu {
+        display: block;
+    }
+
+    .rb06-nav {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: var(--rb06-surface);
+        border: 1px solid var(--rb06-border);
+        border-radius: 10px;
+        padding: 20px;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .rb06-nav.rb06-open {
+        display: flex;
+    }
+
+    .rb06-footer-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rb06-top-inner,
+    .rb06-contact-links {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 600px) {
+
+    .rb06-topbar {
+        display: none;
+    }
+
+    .rb06-logo {
+        font-size: 19px;
+    }
+
+    .rb06-actions {
+        gap: 6px;
+    }
+
+    .rb06-primary {
+        padding: 10px;
+        font-size: 12px;
+    }
+
+    .rb06-actions button {
+        font-size: 11px;
+        padding: 8px;
+    }
+
+    .rb06-footer-grid {
+        grid-template-columns: 1fr;
+    }
+}

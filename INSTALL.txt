@@ -1,0 +1,4 @@
+Back up the existing files first. Copy functions and public folders into C:\xampp\htdocs\my_rubani, replacing matching files. Keep existing top-links and page files. Add these two tags to your shared top-links file after existing CSS:
+<link rel="stylesheet" href="/assets/frontend/css/header-refresh.css">
+<script src="/assets/frontend/js/header-refresh.js" defer></script>
+Remove any old frontend theme toggle script if it expects a removed button. No SQL migration. Website Branding: add slot logo, upload JPG/PNG/WebP, save; edit same record to change. Courses: open course, upload thumbnail, save. Media.create permission required. Existing media outside new public-images storage is not served by this endpoint. Course detail links assume ?slug=; adjust if your detail page uses id. Dashboard points to CRM for staff and auth.php for students/guests until student portal is installed. Existing page CSS not replaced; header/footer only. Test in XAMPP.

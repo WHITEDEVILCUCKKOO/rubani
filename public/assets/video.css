@@ -1,1 +1,435 @@
-.rb5{max-width:1000px;margin:30px auto;padding:20px;font:16px system-ui;color:#183047}.rb5 form,.rb5 article{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:16px;border:1px solid #b8c7d2;border-radius:10px;margin:10px 0}.rb5 button{background:#176b52;color:white;border:0;padding:10px 16px;border-radius:6px;cursor:pointer}.rb5 progress{width:100%}.rb5 label{display:grid;gap:6px}.rb5 select,.rb5 input{max-width:100%}
+/* Video Manager uses shared CRM layout and theme. */
+.rb04 #rb5form progress {
+    width: 100%;
+    height: 20px;
+    accent-color: #7935db;
+    align-self: center
+}
+
+.rb04 #rb5status {
+    overflow-wrap: anywhere
+}
+
+.rb04 .rb04-table td {
+    overflow-wrap: anywhere
+}
+
+.rb04 #rb5form button:disabled {
+    opacity: .6;
+    cursor: wait
+}
+
+.rb04 .rb5-progress-panel {
+    grid-column: 1/-1;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #8975ae66;
+    border-radius: 12px;
+    display: grid;
+    gap: 10px
+}
+
+.rb04 .rb5-progress-panel[hidden] {
+    display: none
+}
+
+.rb04 .rb5-progress-panel p {
+    margin: 6px 0;
+    overflow-wrap: anywhere
+}
+
+.rb04 .rb5-progress-panel strong {
+    font-size: 1rem;
+    overflow-wrap: anywhere
+}
+
+.rb5-toast {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 9999;
+    max-width: min(420px, calc(100vw - 32px));
+    padding: 16px;
+    background: #17643b;
+    color: white;
+    border-radius: 12px;
+    box-shadow: 0 8px 28px #0003;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    overflow-wrap: anywhere;
+    animation: rb5-toast-in .25s ease-out
+}
+
+.rb5-toast.rb5-error {
+    background: #a32335
+}
+
+.rb5-toast button {
+    background: transparent;
+    color: white;
+    border: 0;
+    font-size: 24px;
+    cursor: pointer;
+    padding: 0 6px;
+    margin-left: auto
+}
+
+@keyframes rb5-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px)
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0)
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .rb5-toast {
+        animation: none
+    }
+}
+
+.rb5-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center
+}
+
+.rb5-actions form {
+    margin: 0
+}
+
+.rb04 .rb5-action,
+.rb04 .rb5-copy,
+.rb04 .rb5-publish button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 12px;
+    border: 1px solid #9670d5;
+    border-radius: 8px;
+    text-decoration: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: transform .2s, background .2s
+}
+
+.rb04 .rb5-action:hover,
+.rb04 .rb5-copy:hover {
+    background: #9670d52b;
+    transform: translateY(-2px)
+}
+
+.rb04 .rb5-action svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2
+}
+
+.rb04 .rb5-publish button {
+    background: #7816cf;
+    color: white
+}
+
+.rb5-active,
+.rb5-flash {
+    color: #fff;
+    background: #17643b;
+    padding: 8px 12px;
+    border-radius: 8px
+}
+
+.rb5-flash[data-error="1"] {
+    background: #a32335
+}
+
+.rb5-preview {
+    margin: 0;
+    background: #151322;
+    color: #fff;
+    font: 16px system-ui
+}
+
+.rb5-preview main {
+    max-width: 1100px;
+    margin: auto;
+    padding: 24px
+}
+
+.rb5-preview video {
+    width: 100%;
+    max-height: 75vh;
+    background: #000;
+    border-radius: 12px
+}
+
+.rb5-preview a {
+    color: #d4baff
+}
+
+.rb5-preview p {
+    overflow-wrap: anywhere
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .rb5-actions * {
+        transition: none !important
+    }
+}
+
+.rb04 a.rb5-action,
+.rb5-preview a.rb5-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 16px;
+    border: 1px solid #9670d5;
+    border-radius: 10px;
+    text-decoration: none;
+    color: inherit;
+    min-height: 42px;
+    box-sizing: border-box
+}
+
+.rb5-preview main {
+    width: min(1100px, 100%);
+    box-sizing: border-box
+}
+
+.rb5-preview video {
+    display: block;
+    aspect-ratio: 16/9;
+    object-fit: contain
+}
+
+.rb5-meta {
+    display: grid;
+    gap: 8px;
+    min-width: 140px
+}
+
+.rb5-meta input {
+    width: 100%;
+    box-sizing: border-box
+}
+
+.rb04 #rb5form input[type=file] {
+    padding: 18px;
+    border: 2px dashed #9670d5;
+    border-radius: 12px
+}
+
+.rb04 #rb5form input[type=file]::file-selector-button {
+    background: #7816cf;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 10px;
+    cursor: pointer
+}
+
+@media(max-width:600px) {
+    .rb5-preview main {
+        padding: 14px
+    }
+
+    .rb5-actions {
+        align-items: stretch;
+        flex-direction: column
+    }
+
+    .rb5-actions>* {
+        max-width: 100%
+    }
+}
+
+/* =========================================
+   RUBANI - VIDEO EDIT PART BUTTON
+========================================= */
+
+.rb04-table details {
+    margin-top: 10px;
+}
+
+.rb04-table details>summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid #a855f7;
+    border-radius: 8px;
+    background: rgba(147, 51, 234, 0.06);
+    color: #9333ea;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    transition: all 0.25s ease;
+}
+
+/* Remove default arrow */
+.rb04-table details>summary::-webkit-details-marker {
+    display: none;
+}
+
+/* Edit SVG icon */
+/* php bin/video-worker.php */
+
+/* Dropdown arrow */
+.rb04-table details>summary::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.25s ease;
+}
+
+/* Hover effect */
+.rb04-table details>summary:hover {
+    background: #7816cf;
+    border-color: #7816cf;
+    color: #ffffff;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 15px rgba(120, 22, 207, 0.18);
+}
+
+/* Keyboard accessibility */
+.rb04-table details>summary:focus-visible {
+    outline: 2px solid #a855f7;
+    outline-offset: 3px;
+}
+
+/* Active dropdown */
+.rb04-table details[open]>summary {
+    background: #7816cf;
+    color: #ffffff;
+    border-color: #7816cf;
+}
+
+.rb04-table details[open]>summary::after {
+    transform: rotate(225deg);
+}
+
+/* Edit part form */
+.rb04-table details>.rb5-meta {
+    margin-top: 12px;
+    padding: 14px;
+    border: 1px solid rgba(168, 85, 247, 0.25);
+    border-radius: 10px;
+    background: rgba(168, 85, 247, 0.04);
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 320px;
+}
+
+.rb04-table details[open]>.rb5-meta {
+    animation: rb5EditReveal 0.3s ease both;
+}
+
+.rb04-table .rb5-meta input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.rb04-table .rb5-meta button {
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px 15px;
+    background: #7816cf;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.25s ease;
+}
+
+.rb04-table .rb5-meta button:hover {
+    background: #5b10a3;
+}
+
+@keyframes rb5EditReveal {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Mobile responsive */
+@media (max-width: 576px) {
+    .rb04-table details>summary {
+        min-height: 44px;
+        box-sizing: border-box;
+        font-size: 12px;
+        padding: 8px 12px;
+    }
+
+    .rb04-table details>.rb5-meta {
+        max-width: 100%;
+        padding: 10px;
+    }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+
+    .rb04-table details>summary,
+    .rb04-table details>summary::after,
+    .rb04-table .rb5-meta button {
+        transition: none;
+    }
+
+    .rb04-table details[open]>.rb5-meta {
+        animation: none;
+    }
+}
+
+
+.rb04 .rb5-delete {
+    border: 1px solid #dc2626;
+    color: #dc2626;
+    background: transparent;
+    border-radius: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+    font: inherit
+}
+
+.rb04 .rb5-delete:hover:not(:disabled) {
+    background: #b91c1c;
+    color: white
+}
+
+.rb04 .rb5-actions button:disabled {
+    opacity: .45 !important;
+    cursor: not-allowed !important;
+    transform: none !important
+}
+
+.rb04 .rb04-table td:nth-child(3),
+.rb04 .rb04-table td:nth-child(4) {
+    white-space: nowrap;
+    overflow-wrap: normal
+}
+
+.rb04 .rb5-delete-form {
+    margin: 0
+}

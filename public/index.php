@@ -1,24 +1,68 @@
 <?php
-require dirname(__DIR__).'/bootstrap/app.php';
-// Single entry point for core authentication screens; no state changes via GET.
-$message='';
-if($_SERVER['REQUEST_METHOD']==='POST') {post_guard(); try {switch(field('action')) {
-case 'login': login(trim(field('identifier')),field('password')); $message='Continue below.'; break;
-case 'register': limit('register',bin2hex(ip()??''),5,3600); register_student(trim(field('name')),trim(field('username')),trim(field('email')),field('password')); $message=local_password_only()?'Local account created. Please sign in.':'Check your email.'; break;
-case 'request': if(local_password_only()) throw new DomainException('Email recovery is disabled in local password-only mode.'); $purpose=field('purpose'); if(!in_array($purpose,['verify','reset'],true)) throw new DomainException('Invalid request.'); limit('recovery',bin2hex(ip()??''),10,900); $u=one('SELECT * FROM users WHERE email=?',[trim(field('email'))]); if($u && (($purpose==='verify'&&$u['status']==='pending')||($purpose==='reset'&&$u['status']==='active'&&$u['email_verified_at']))) {try{issue_otp($u,$purpose);}catch(Throwable $e){}} $message='If eligible, a code will be sent.'; break;
-case 'verify': verify_otp(field('code')); $message='Verification completed.'; break;
-case 'reset': reset_password(field('password')); $message='Password updated. Please sign in.'; break;
-case 'logout': logout(); header('Location: ./'); exit;
-default: throw new DomainException('Unknown action.');
-}}catch(DomainException $e){$message=$e->getMessage();}catch(Throwable $e){$message='Request could not be completed.'; error_log('Core request failed: '.get_class($e));}}
-$u=current_user();
-function hidden(string $action): void {echo '<input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="'.h($action).'">';}
+require_once dirname(__DIR__).'/bootstrap/app.php';
+require_once dirname(__DIR__).'/functions/frontend.php';
+// Homepage reads only public, published and currently scheduled content.
+$homeName = rb06_site_name();
+$banners = rb06_cms('website_banners');
+$sections = rb06_cms('homepage_sections');
+$reviews = rb06_cms('testimonials');
+$faqs = rb06_cms('faqs');
+$categories = rb06_rows('SELECT id,name,slug FROM categories WHERE active=1 ORDER BY sort_order,id LIMIT 12');
+$courses = rb06_rows("SELECT c.title,c.slug,c.price_minor,c.currency,c.validity_days,ca.name AS category,ml.id AS image_id FROM courses c JOIN categories ca ON ca.id=c.category_id LEFT JOIN media_library ml ON ml.id=c.thumbnail_id AND ml.visibility='public' WHERE c.status='published' AND ca.active=1 ORDER BY c.published_at DESC,c.id DESC LIMIT 6");
+$events = rb06_rows("SELECT title,slug,description,starts_at,mode FROM events WHERE status='published' AND show_home=1 AND ends_at>UTC_TIMESTAMP() ORDER BY starts_at LIMIT 6");
+$offers = rb06_rows("SELECT name,description,discount_type,discount_value,currency FROM offers WHERE status IN ('scheduled','active') AND show_home=1 AND starts_at<=UTC_TIMESTAMP() AND ends_at>UTC_TIMESTAMP() ORDER BY priority DESC,id DESC LIMIT 6");
+// The first scheduled banner is the hero; remaining banners appear below it.
+$hero = $banners[0] ?? ['title'=>'Learn today. Lead tomorrow.','body'=>'Explore courses and build your skills at your own pace.','media_id'=>null];
+function rb065_banner_button(array $banner): void {
+    $cfg = json_decode((string)($banner['config'] ?? '{}'),true) ?: [];
+    $label = $cfg['button_text'] ?? 'Explore Courses';
+    $url = rb06_url((string)($cfg['button_url'] ?? '/courses.php'));
+    if ($label !== '' && $url) echo '<a class="rb064-btn" href="'.h($url).'">'.h($label).'</a>';
+}
+function rb064_image($id, string $alt): void {
+    if ((int)$id > 0 && one("SELECT id FROM media_library WHERE id=? AND visibility='public' AND mime LIKE 'image/%'",[(int)$id])) {
+        echo '<img loading="lazy" src="'.h(rb06_image_url($id)).'" alt="'.h($alt).'">';
+    } else { echo '<div class="rb064-placeholder" aria-hidden="true">&#9654;</div>'; }
+}
+function rb064_money($minor,$currency): string { return ($currency==='INR'?'₹':$currency.' ').number_format((int)$minor/100,2); }
 ?>
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rubani Core</title><link rel="stylesheet" href="assets/core.css"></head><body><main><h1>My Rubani Project</h1><p>Core authentication • Part 02</p><?php if(local_password_only()): ?><p>Local development: email OTP disabled.</p><?php endif; ?><p role="status"><?=h($message)?></p>
-<?php if($u): ?><section><h2>Welcome <?=h($u['username'])?></h2><p>Authenticated core account. Portal modules follow in later parts.</p><form method="post"><?php hidden('logout');?><button>Sign out</button></form></section>
-<?php else: ?>
-<section><h2>Sign in</h2><form method="post"><?php hidden('login');?><label>Email or username<input name="identifier" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form></section>
-<section><h2>Register student</h2><form method="post"><?php hidden('register');?><label>Full name<input name="name" required></label><label>Username<input name="username" required></label><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><button>Register</button></form></section>
-<?php if(!local_password_only()): ?><section><h2>Request verification / password reset</h2><form method="post"><?php hidden('request');?><label>Email<input type="email" name="email" required></label><label>Purpose<select name="purpose"><option value="verify">Verify registration / resend</option><option value="reset">Forgot password</option></select></label><button>Send code</button></form></section>
-<section><h2>Enter email code</h2><form method="post"><?php hidden('verify');?><label>Six-digit code<input name="code" inputmode="numeric" pattern="[0-9]{6}" required autocomplete="one-time-code"></label><button>Verify</button></form></section>
-<?php endif; ?><?php if(isset($_SESSION['reset'])): ?><section><h2>New password</h2><form method="post"><?php hidden('reset');?><label>Password<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><button>Update password</button></form></section><?php endif; endif; ?></main></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- SEO CODE START: edit independently for this page -->
+    <title><?= h($homeName) ?> | Online Learning</title>
+    <meta name="description" content="Explore online courses, events and learning opportunities with <?= h($homeName) ?>.">
+    <meta name="robots" content="index, follow">
+    <!-- SEO CODE END -->
+    <?php require __DIR__.'/includes/top-links.php'; ?>
+    <link rel="stylesheet" href="/assets/frontend/css/homepage.css?v=1">
+</head>
+<body class="rb06-site">
+<?php require __DIR__.'/includes/header.php'; ?>
+<main class="rb064-home">
+<!-- STYLE: homepage-only styles, no global selectors -->
+
+<!-- SECTION: hero -->
+<section class="rb064-hero"><div class="rb064-wrap rb064-split"><div><span class="rb064-tag">Welcome to <?= h($homeName) ?></span><h1><?= h($hero['title']) ?></h1><p><?= h($hero['body'] ?? '') ?></p><?php rb065_banner_button($hero); ?></div><div><?php rb064_image($hero['media_id'], $hero['title']); ?></div></div></section>
+<!-- SECTION: additional banners -->
+<?php if(count($banners)>1): ?><section class="rb064-block"><div class="rb064-wrap rb064-grid"><?php foreach(array_slice($banners,1) as $b): ?><article class="rb064-card rb064-reveal"><?php rb064_image($b['media_id'],$b['title']); ?><div class="rb064-pad"><h3><?= h($b['title']) ?></h3><p><?= h($b['body']??'') ?></p><?php rb065_banner_button($b); ?></div></article><?php endforeach; ?></div></section><?php endif; ?>
+<!-- SECTION: categories -->
+<?php if($categories): ?><section class="rb064-block"><div class="rb064-wrap"><h2>Explore Categories</h2><div class="rb064-grid"><?php foreach($categories as $c): ?><article class="rb064-card rb064-pad rb064-reveal"><h3><?= h($c['name']) ?></h3><a class="rb064-btn" href="/courses.php">Browse Courses</a></article><?php endforeach; ?></div></div></section><?php endif; ?>
+<!-- SECTION: latest published courses -->
+<section class="rb064-block rb064-soft"><div class="rb064-wrap"><h2>Explore Our Courses</h2><div class="rb064-grid"><?php foreach($courses as $c): ?><article class="rb064-card rb064-reveal"><?php rb064_image($c['image_id'],$c['title']); ?><div class="rb064-pad"><span class="rb064-tag"><?= h($c['category']) ?></span><h3><?= h($c['title']) ?></h3><p class="rb064-price"><?= h((int)$c['price_minor']===0?'Free':rb064_money($c['price_minor'],$c['currency'])) ?></p><?php if($c['validity_days']): ?><p><?= (int)$c['validity_days'] ?> days access</p><?php endif; ?><a class="rb064-btn" href="/course-details.php?slug=<?= h(rawurlencode($c['slug'])) ?>">View Course</a></div></article><?php endforeach; ?></div><?php if(!$courses): ?><p>New courses will be available soon.</p><?php endif; ?><p class="rb064-all-courses"><a class="rb064-btn" href="/courses.php">View All Courses</a></p></div></section>
+<!-- SECTION: events and offers -->
+<?php if($events): ?><section class="rb064-block"><div class="rb064-wrap"><h2>Upcoming &amp; Current Events</h2><div class="rb064-grid"><?php foreach($events as $e): ?><article class="rb064-card rb064-pad rb064-reveal"><span class="rb064-tag"><?= h($e['mode']) ?></span><h3><?= h($e['title']) ?></h3><p><?= h((new DateTimeImmutable($e['starts_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('d M Y, h:i A')) ?> IST</p><a class="rb064-btn" href="/event-details.php?slug=<?= h(rawurlencode($e['slug'])) ?>">Event Details</a></article><?php endforeach; ?></div></div></section><?php endif; ?>
+<?php if($offers): ?><section class="rb064-block rb064-soft"><div class="rb064-wrap"><h2>Active Offers</h2><div class="rb064-grid"><?php foreach($offers as $o): ?><article class="rb064-card rb064-pad rb064-reveal"><span class="rb064-tag"><?= h($o['discount_type']==='percent'?number_format($o['discount_value']/100,2).'% off':rb064_money($o['discount_value'],$o['currency']).' off') ?></span><h3><?= h($o['name']) ?></h3><p><?= h($o['description']??'') ?></p><a class="rb064-btn" href="/offers.php">View Offers</a></article><?php endforeach; ?></div></div></section><?php endif; ?>
+<!-- SECTION: admin-managed homepage content, including About Us -->
+<?php foreach($sections as $s): ?><section class="rb064-block"><div class="rb064-wrap rb064-split rb064-reveal"><div><h2><?= h($s['title']) ?></h2><p><?= h($s['body']??'') ?></p></div><?php if($s['media_id']): ?><div><?php rb064_image($s['media_id'],$s['title']); ?></div><?php endif; ?></div></section><?php endforeach; ?>
+<!-- SECTION: testimonials -->
+<?php if($reviews): ?><section class="rb064-block rb064-soft"><div class="rb064-wrap"><h2>Student Testimonials</h2><div class="rb064-grid"><?php foreach($reviews as $r): ?><article class="rb064-card rb064-pad rb064-reveal"><h3><?= h($r['title']) ?></h3><p><?= h($r['body']??'') ?></p></article><?php endforeach; ?></div></div></section><?php endif; ?>
+<!-- SECTION: FAQs -->
+<?php if($faqs): ?><section class="rb064-block"><div class="rb064-wrap"><h2>Frequently Asked Questions</h2><?php foreach($faqs as $f): ?><details class="rb064-faq"><summary><?= h($f['title']) ?></summary><p><?= h($f['body']??'') ?></p></details><?php endforeach; ?></div></section><?php endif; ?>
+<!-- SCRIPT: homepage scroll reveal, with no-JS fallback -->
+<script src="/assets/frontend/js/homepage.js?v=1" defer></script>
+</main>
+<?php require __DIR__.'/includes/footer.php'; ?>
+<?php require __DIR__.'/includes/bottom-links.php'; ?>
+</body>
+</html>
