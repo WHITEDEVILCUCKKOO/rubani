@@ -223,3 +223,15 @@ function rb06_menu_courses(): array {
         LEFT JOIN media_library ml ON ml.id=c.thumbnail_id AND ml.visibility='public'
         WHERE c.status='published' ORDER BY ca.sort_order, c.title, c.id");
 }
+
+// Public promotions: never expose private or expired codes.
+function rb613_offers(): array {
+ return rb06_rows("SELECT * FROM offers WHERE status IN ('active','scheduled') AND starts_at<=UTC_TIMESTAMP() AND ends_at>UTC_TIMESTAMP() ORDER BY priority DESC,id DESC");
+}
+function rb613_coupons(): array {
+ return rb06_rows("SELECT c.*, (SELECT COUNT(*) FROM coupon_usage u WHERE u.promotion_id=c.id AND u.status IN ('reserved','redeemed','used','applied','completed')) AS used_count FROM coupons c WHERE c.active=1 AND c.show_website=1 AND (c.starts_at IS NULL OR c.starts_at<=UTC_TIMESTAMP()) AND (c.ends_at IS NULL OR c.ends_at>UTC_TIMESTAMP()) HAVING usage_limit IS NULL OR used_count<usage_limit ORDER BY id DESC");
+}
+
+// Public About page content, ordered and filtered on the server.
+function rb614_sections(): array { return array_column(rb06_rows('SELECT * FROM about_sections WHERE active=1'),null,'section_key'); }
+function rb614_team(): array { return rb06_rows('SELECT * FROM about_team WHERE active=1 ORDER BY sort_order,id'); }

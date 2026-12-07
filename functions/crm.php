@@ -88,6 +88,7 @@ function crm_modules(): array
             'status' => [
                 'draft',
                 'scheduled',
+                'active',
                 'paused',
                 'archived'
             ],
@@ -103,6 +104,13 @@ function crm_modules(): array
         // Admin can add multiple phone numbers and emails.
         // =================================================
 
+        'coupons' => ['coupons', [
+            'code'=>'text', 'title'=>'text', 'description'=>'?body',
+            'discount_type'=>['percent','fixed'], 'discount_value'=>'positive',
+            'maximum_minor'=>'?uint', 'minimum_minor'=>'uint',
+            'usage_limit'=>'?positive', 'per_user_limit'=>'?positive',
+            'starts_at'=>'?date', 'ends_at'=>'?date', 'active'=>$b, 'show_website'=>$b, 'display_title'=>$b, 'display_discount'=>$b, 'display_code'=>$b, 'display_copy'=>$b, 'display_description'=>$b, 'display_remaining'=>$b, 'display_total'=>$b, 'display_minimum'=>$b, 'display_maximum'=>$b, 'display_expiry'=>$b, 'display_countdown'=>$b, 'display_courses'=>$b, 'display_explore'=>$b, 'ticket_color'=>['orange','cyan','pink','purple','green','blue']
+        ]],
         'website_contacts' => ['contacts', [
             'kind' => ['phone', 'email'],
             'slot' => ['1', '2'],
@@ -171,6 +179,9 @@ function crm_modules(): array
         ]];
     }
 
+    // About page modules reuse existing website permissions.
+    $m['about_sections'] = ['website', ['section_key'=>['banner','mission','vision'], 'title'=>'text','body'=>'?body','media_id'=>'?ref:media_library','active'=>$b]];
+    $m['about_team'] = ['website', ['name'=>'text','designation'=>'text','introduction'=>'?body','description'=>'?body','media_id'=>'?ref:media_library','social_url'=>'?url','sort_order'=>'uint','active'=>$b]];
     return $m;
 }
 
@@ -310,6 +321,11 @@ function crm_value($type, string $v)
 // CRM CREATE, UPDATE AND DELETE
 // =========================================================
 
+// Shared cover selection for CRM and public events.
+function rb6111_event_cover(int $eventId): int {
+    return (int)(one("SELECT ei.media_id FROM event_images ei JOIN media_library ml ON ml.id=ei.media_id WHERE ei.event_id=? AND ml.visibility='public' AND ml.mime LIKE 'image/%' ORDER BY CASE WHEN ei.slot='cover' THEN 0 WHEN ei.slot IN ('banner','thumbnail') THEN 1 ELSE 2 END,ei.sort_order,ei.id LIMIT 1", [$eventId])['media_id'] ?? 0);
+}
+
 function crm_save(array $u, string $t, array $m, int $id): void
 {
     // Validate POST request and CSRF protection.
@@ -377,6 +393,7 @@ function crm_save(array $u, string $t, array $m, int $id): void
 
     $transactionStarted = false;
     $uploadedPath = null;
+    $videoPath = null;
 
     try {
 
@@ -411,7 +428,14 @@ function crm_save(array $u, string $t, array $m, int $id): void
             // Important learning and marketing records
             // are archived instead of permanently deleted.
 
-            if (in_array($t, [
+            if ($t === 'coupons') {
+                if (one('SELECT id FROM coupon_usage WHERE promotion_id=? LIMIT 1', [$id])) {
+                    run('UPDATE coupons SET active=0,show_website=0 WHERE id=?',[$id]);
+                } else {
+                    run('DELETE FROM coupon_targets WHERE promotion_id=?',[$id]);
+                    run('DELETE FROM coupons WHERE id=?',[$id]);
+                }
+            } elseif (in_array($t, [
                 'courses',
                 'course_modules',
                 'course_lectures',
@@ -445,7 +469,7 @@ function crm_save(array $u, string $t, array $m, int $id): void
 
                 $raw = field($k);
                 // Upload only for the two explicitly supported image fields.
-                if (($t === 'courses' && $k === 'thumbnail_id') || (in_array($t, ['website_branding','website_banners'], true) && $k === 'media_id')) {
+                if (($t === 'courses' && $k === 'thumbnail_id') || (in_array($t, ['website_branding','website_banners','about_sections','about_team'], true) && $k === 'media_id')) {
                     if ($t === 'website_banners' && $id && $raw === '') $raw = (string)($old['media_id'] ?? '');
                     if (isset($_FILES['rb06_image']) && $_FILES['rb06_image']['error'] !== UPLOAD_ERR_NO_FILE) {
                         $raw = (string)rb06_crm_upload_image($u, $uploadedPath);
@@ -457,7 +481,11 @@ function crm_save(array $u, string $t, array $m, int $id): void
 
                 // Convert rupees to paise.
 
-                if (str_ends_with($k, '_minor')) {
+                if ($k === 'discount_value' && in_array($t,['offers','coupons'],true)) {
+                    if (!preg_match('/^[0-9]{1,7}(?:\.[0-9]{1,2})?$/D',$raw)) throw new DomainException('Invalid discount');
+                    $raw = (string)round((float)$raw*100);
+                }
+                if (str_ends_with($k, '_minor') && !($raw === '' && str_starts_with($type,'?'))) {
 
                     if (!preg_match(
                         '/^[0-9]{1,7}(?:\.[0-9]{1,2})?$/D',
@@ -483,6 +511,23 @@ function crm_save(array $u, string $t, array $m, int $id): void
                 $v[$k] = crm_value($type, $raw);
             }
 
+
+            // Banner video is optional; keep the existing video unless explicitly removed.
+            if ($t === 'about_sections') {
+                $v['video_id'] = $v['section_key'] === 'banner' && field('remove_video') !== '1' ? ($old['video_id'] ?? null) : null;
+                if (isset($_FILES['about_video']) && $_FILES['about_video']['error'] !== UPLOAD_ERR_NO_FILE) {
+                    if ($v['section_key'] !== 'banner') throw new DomainException('Video is only supported for the banner');
+                    $v['video_id'] = rb614_upload_video($u, $videoPath);
+                }
+            }
+            // Event images live in the existing event_images relation.
+            $eventCover = null;
+            if ($t === 'events') {
+                $v['currency'] = 'INR';
+                if (isset($_FILES['rb06_image']) && $_FILES['rb06_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+                    $eventCover = rb06_crm_upload_image($u, $uploadedPath);
+                }
+            }
 
             if ($t === 'website_banners') {
                 $config = json_decode((string)($old['config'] ?? '{}'), true);
@@ -559,7 +604,7 @@ function crm_save(array $u, string $t, array $m, int $id): void
             // =============================================
 
             if (
-                $t === 'offers' &&
+                in_array($t,['offers','coupons'],true) &&
                 $v['discount_type'] === 'percent' &&
                 $v['discount_value'] > 10000
             ) {
@@ -612,6 +657,15 @@ function crm_save(array $u, string $t, array $m, int $id): void
             // PREPARE DATABASE VALUES
             // =============================================
 
+            if ($t === 'coupons') {
+                $v['code']=strtoupper($v['code']);
+                if (!preg_match('/^[A-Z0-9_-]{1,64}$/D',$v['code'])) throw new DomainException('Invalid promo code');
+                $used=(int)one("SELECT COUNT(*) AS n FROM coupon_usage WHERE promotion_id=? AND status IN ('reserved','redeemed','used','applied','completed')",[$id])['n'];
+                if ($v['usage_limit'] !== null && $v['usage_limit'] < $used) throw new DomainException('Stock cannot be below existing usage');
+                $target=field('coupon_course');
+                if ($target !== '' && (!ctype_digit($target) || !one('SELECT id FROM courses WHERE id=?',[$target]))) throw new DomainException('Invalid course');
+                if (!allowed((int)$u['id'],'courses.view')) throw new DomainException('Course view permission required to manage targets');
+            }
             $keys = array_keys($v);
 
             $args = array_values($v);
@@ -670,6 +724,19 @@ function crm_save(array $u, string $t, array $m, int $id): void
 
                 $id = db()->insert_id;
             }
+            if ($t === 'coupons') {
+                // Preserve existing category/plan and multiple-course restrictions unless explicitly changed.
+                if (field('coupon_change_target') === '1') {
+                    run('DELETE FROM coupon_targets WHERE promotion_id=?',[$id]);
+                    if ($target !== '') run('INSERT INTO coupon_targets(promotion_id,course_id) VALUES(?,?)',[$id,$target]);
+                }
+            }
+            if ($t === 'events' && $eventCover !== null) {
+                // Replace only the cover association; preserve other gallery images.
+                run("DELETE FROM event_images WHERE event_id=? AND slot='cover'", [$id]);
+                run("INSERT INTO event_images(event_id,media_id,slot,sort_order) VALUES(?,?,'cover',0)", [$id,$eventCover]);
+            }
+
         }
 
 
@@ -705,6 +772,7 @@ function crm_save(array $u, string $t, array $m, int $id): void
         }
 
         if ($uploadedPath !== null && is_file($uploadedPath)) unlink($uploadedPath);
+        if ($videoPath !== null && is_file($videoPath)) unlink($videoPath);
         throw $e;
     } finally {
 
@@ -748,5 +816,22 @@ function rb06_crm_upload_image(array $u, ?string &$path): int {
     if (!move_uploaded_file($file['tmp_name'],$dest)) throw new RuntimeException('Cannot store image');
     $path = $dest;
     run('INSERT INTO media_library(provider_id,object_key,key_hash,mime,size_bytes,visibility,uploaded_by) VALUES(?,?,?,?,?,?,?)', [(int)$provider['id'],$key,hash('sha256',$key),$mime,filesize($dest),'public',(int)$u['id']]);
+    return (int)db()->insert_id;
+}
+
+// Store public promotional MP4 separately from protected course videos.
+function rb614_upload_video(array $u, ?string &$path): int {
+    if (!allowed((int)$u['id'],'media.create')) throw new DomainException('Media upload permission required');
+    $f=$_FILES['about_video'];
+    if ($f['error']!==UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name']) || $f['size']<1 || $f['size']>100*1024*1024 || (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name'])!=='video/mp4') throw new DomainException('Upload a valid MP4 up to 100 MB');
+    $provider=one("SELECT id FROM storage_providers WHERE code='local' AND driver='local' AND enabled=1");
+    if (!$provider) throw new DomainException('Local storage disabled');
+    $dir=dirname(__DIR__).'/storage/about-videos';
+    if (!is_dir($dir) && !mkdir($dir,0750,true) && !is_dir($dir)) throw new RuntimeException('Cannot create video directory');
+    $key='about-videos/'.bin2hex(random_bytes(24)).'.mp4';
+    $dest=dirname(__DIR__).'/storage/'.$key;
+    if (!move_uploaded_file($f['tmp_name'],$dest)) throw new RuntimeException('Cannot store video');
+    $path=$dest;
+    run('INSERT INTO media_library(provider_id,object_key,key_hash,mime,size_bytes,visibility,uploaded_by) VALUES(?,?,?,?,?,?,?)',[(int)$provider['id'],$key,hash('sha256',$key),'video/mp4',filesize($dest),'public',(int)$u['id']]);
     return (int)db()->insert_id;
 }

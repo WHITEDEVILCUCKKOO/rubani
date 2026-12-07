@@ -1,0 +1,354 @@
+.rb69-courses {
+    background: #f5f8fc;
+    color: #10243a;
+    font-family: Poppins, sans-serif
+}
+
+.rb69-courses .rb69-wrap {
+    width: min(1180px, 92%);
+    margin: auto
+}
+
+.rb69-courses .rb69-hero {
+    background: #10243a;
+    color: white;
+    padding: 65px 0
+}
+
+.rb69-hero h1 {
+    font-size: clamp(30px, 5vw, 52px);
+    margin: 8px 0
+}
+
+.rb69-hero span {
+    color: #5eead4;
+    font-size: 13px;
+    letter-spacing: 2px
+}
+
+.rb69-content {
+    padding: 32px 0 64px
+}
+
+.rb69-filter {
+    display: flex;
+    gap: 16px;
+    align-items: end;
+    flex-wrap: wrap;
+    background: white;
+    padding: 20px;
+    border-radius: 14px
+}
+
+.rb69-filter label {
+    display: grid;
+    gap: 6px;
+    flex: 1;
+    min-width: 180px;
+    font-size: 14px
+}
+
+.rb69-filter input,
+.rb69-filter select {
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font: inherit;
+    width: 100%;
+    box-sizing: border-box
+}
+
+.rb69-filter button,
+.rb69-btn {
+    background: #0d9488;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 12px 20px;
+    text-decoration: none;
+    font: inherit;
+    cursor: pointer
+}
+
+.rb69-filter a {
+    padding: 12px;
+    color: #10243a
+}
+
+.rb69-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px
+}
+
+.rb69-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform .2s, box-shadow .2s
+}
+
+.rb69-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 30px #10243a15
+}
+
+.rb69-image {
+    aspect-ratio: 16/9;
+    background: #d9eeed;
+    display: grid;
+    place-items: center;
+    color: #0d9488;
+    font-size: 38px
+}
+
+.rb69-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover
+}
+
+.rb69-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 12px
+}
+
+.rb69-body h2 {
+    font-size: 20px;
+    margin: 0
+}
+
+.rb69-body p {
+    font-size: 14px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0
+}
+
+.rb69-body small {
+    color: #087d73
+}
+
+.rb69-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: auto
+}
+
+.rb69-meta span {
+    font-size: 12px
+}
+
+.rb69-btn {
+    text-align: center
+}
+
+@media(max-width:900px) {
+    .rb69-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+}
+
+@media(max-width:560px) {
+    .rb69-grid {
+        grid-template-columns: 1fr
+    }
+
+    .rb69-filter label {
+        flex-basis: 100%
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .rb69-card {
+        transition: none
+    }
+}
+
+.rb69-courses .rb691-layout {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start
+}
+
+.rb69-courses .rb69-filter {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    border: 1px solid #e2e8f0
+}
+
+.rb69-courses .rb69-filter label {
+    min-width: 0;
+    flex: auto;
+    font-weight: 500
+}
+
+.rb69-courses .rb69-filter h2 {
+    font-size: 19px;
+    margin: 0
+}
+
+.rb69-courses .rb691-reset {
+    text-align: center;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    text-decoration: none
+}
+
+.rb69-courses .rb691-resultbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    font-size: 14px
+}
+
+.rb69-courses .rb69-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px
+}
+
+.rb69-courses .rb69-body {
+    padding: 16px
+}
+
+.rb69-courses .rb69-body h2 {
+    font-size: 18px
+}
+
+.rb69-courses .rb691-facts {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #475569
+}
+
+.rb69-courses .rb691-facts span {
+    background: #f1f5f9;
+    border-radius: 6px;
+    padding: 5px 8px
+}
+
+.rb69-courses .rb691-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 28px
+}
+
+.rb69-courses .rb691-pagination a {
+    padding: 9px 13px;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    color: #10243a;
+    text-decoration: none
+}
+
+.rb69-courses .rb691-pagination a[aria-current=page] {
+    background: #0d9488;
+    color: white
+}
+
+.rb69-courses .rb691-empty {
+    padding: 40px 20px;
+    background: white;
+    text-align: center;
+    border-radius: 16px
+}
+
+.rb69-courses .rb691-mobile,
+.rb69-courses .rb691-close {
+    display: none
+}
+
+.rb69-courses .rb691-reveal {
+    animation: rb691-in .45s ease both
+}
+
+@keyframes rb691-in {
+    from {
+        opacity: 0;
+        transform: translateY(15px)
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0)
+    }
+}
+
+@media(max-width:1100px) {
+    .rb69-courses .rb69-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+    }
+}
+
+@media(max-width:760px) {
+    .rb69-courses .rb691-layout {
+        display: block
+    }
+
+    .rb69-courses .rb691-mobile {
+        display: block;
+        background: #10243a;
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        padding: 12px 18px;
+        margin-bottom: 20px;
+        font: inherit
+    }
+
+    .rb69-courses.rb691-enhanced .rb691-sidebar {
+        display: none
+    }
+
+    .rb69-courses.rb691-enhanced .rb691-sidebar.rb691-open {
+        display: block;
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(340px, 90vw);
+        z-index: 10000;
+        overflow: auto;
+        background: white;
+        box-shadow: 0 0 0 100vmax #10243a88
+    }
+
+    .rb69-courses.rb691-enhanced .rb691-close {
+        display: block
+    }
+
+    .rb69-courses .rb691-sidebar {
+        margin-bottom: 20px
+    }
+}
+
+@media(max-width:480px) {
+    .rb69-courses .rb69-grid {
+        grid-template-columns: 1fr
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    .rb69-courses .rb691-reveal {
+        animation: none
+    }
+}
