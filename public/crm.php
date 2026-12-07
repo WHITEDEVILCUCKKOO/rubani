@@ -69,6 +69,9 @@ if (!$dashboard) {
     $page = max(1, min($pages, (int)($_GET['page'] ?? 1)));
     $offset = ($page - 1) * 20;
     $hasSort = isset($m[1]['sort_order']);
+    // Discover image references from the trusted CRM module definition.
+    $imageFields = array_keys(array_filter($m[1], static fn($type) => is_string($type) && ltrim($type, '?') === 'ref:media_library'));
+    $hasImage = !empty($imageFields);
     $order = $hasSort ? 'sort_order ASC, id ASC' : 'id DESC';
     $rows = run("SELECT * FROM `$t`$where ORDER BY $order LIMIT 20 OFFSET ?", [...$args, $offset])->get_result();
 }
@@ -91,6 +94,8 @@ $edit = !$dashboard && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.creat
     <script src="assets/crm.js" defer></script>
     <link rel="stylesheet" href="assets/crm-banner.css">
     <script src="assets/crm-banner.js" defer></script>
+    <link rel="stylesheet" href="/assets/crm-image.css?v=667">
+    <script src="/assets/crm-image.js?v=667" defer></script>
 </head>
 
 <body class="rb04">
@@ -158,8 +163,8 @@ $edit = !$dashboard && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.creat
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 if (!$found && $v !== ''): ?><option selected value="<?= h($v) ?>">Current reference #<?= h($v) ?></option><?php endif ?>
                                 </select><?php elseif ($base === 'body'): ?><textarea name="<?= h($k) ?>"><?= h($v) ?></textarea><?php else: ?> <input name="<?= h($k) ?>" type="<?= $base === 'date' ? 'datetime-local' : 'text' ?>" value="<?= h($base === 'date' ? str_replace(' ', 'T', substr($v, 0, 16)) : $v) ?>" <?= str_starts_with($type, '?') ? '' : 'required' ?>><?php endif ?></label><?php endforeach ?><?php if (in_array($t,['courses','website_branding','website_banners'],true) && allowed((int)$u['id'],'media.create')): ?>
 <label><?= $t === 'courses' ? 'Upload course thumbnail' : ($t === 'website_banners' ? 'Upload banner image' : 'Upload logo image') ?><input type="file" name="rb06_image" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG, WebP • max 5 MB. New upload replaces selected image.</small></label>
-<?php if ($t === 'website_banners'): ?>
-<div class="rb065-preview" data-rb065-preview><?php if ($id): ?><div><strong>Current image</strong><?php if (!empty($record['media_id'])): ?><img src="/public-image.php?id=<?= (int)$record['media_id'] ?>" alt="Current banner"><?php else: ?><p>No current image</p><?php endif ?></div><?php endif ?><div><strong>New image preview</strong><canvas width="480" height="270" hidden></canvas><p data-rb065-note>Select a new image</p></div></div>
+<?php if ($hasImage): ?>
+<div class="rb065-preview" data-rb065-preview><?php if ($id): ?><div><strong>Current image</strong><?php if (!empty($record[$imageFields[0]])): ?><img src="/public-image.php?id=<?= (int)$record[$imageFields[0]] ?>" alt="Current image"><?php else: ?><p>No current image</p><?php endif ?></div><?php endif ?><div><strong>New image preview</strong><canvas width="480" height="270" hidden></canvas><p data-rb065-note>Select a new image</p></div></div>
 <?php endif ?>
 <?php if ($t === 'website_branding'): ?><p>Use slot <strong>logo</strong> for the shared header and footer logo. Edit the existing logo record to replace it.</p><?php endif; ?>
 <?php endif; ?><?php if ($t === 'website_banners'): $bc = json_decode((string)($record['config'] ?? '{}'),true) ?: []; ?><label>Button text<input name="banner_button_text" maxlength="100" value="<?= h($bc['button_text'] ?? 'Explore Courses') ?>"></label><label>Button URL<input name="banner_button_url" maxlength="500" value="<?= h($bc['button_url'] ?? '/courses.php') ?>"></label><?php endif ?><p>Dates: India (IST). Price fields marked ₹ accept rupees. Offer discount value remains paise for fixed discounts and basis points for percent (100 = 1%).</p><button><?= $id ? 'Update' : 'Save' ?></button>
@@ -177,7 +182,7 @@ $edit = !$dashboard && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.creat
                             <tr>
                                 <th>ID</th>
                                 <th>Record</th>
-                                <?php if ($t === 'website_banners'): ?><th>Image</th><?php endif ?>
+                                <?php if ($hasImage): ?><th>Image</th><?php endif ?>
                                 <?php if ($hasSort): ?><th>Sort Order</th><?php endif ?>
                                 <?php if ($filterKey): ?><th>Status</th><?php endif ?>
                                 <?php if ($t === 'website_banners'): ?><th>Schedule (IST)</th><?php endif ?>
@@ -185,12 +190,12 @@ $edit = !$dashboard && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.creat
                             </tr>
                         </thead>
                         <tbody><?php if (!$total): ?><tr>
-                                    <td colspan="<?= 3 + (int)$hasSort + (int)(bool)$filterKey + ($t === 'website_banners' ? 2 : 0) ?>" class="rb04-empty">No records found.</td>
+                                    <td colspan="<?= 3 + (int)$hasSort + (int)(bool)$filterKey + (int)$hasImage + ($t === 'website_banners' ? 1 : 0) ?>" class="rb04-empty">No records found.</td>
                                 </tr><?php endif;
                                                                             while ($r = $rows->fetch_assoc()): ?><tr>
                                     <td><?= h((string)$r['id']) ?></td>
                                     <td><?= h((string)($r['title'] ?? $r['name'] ?? $r['label'] ?? $r['value'] ?? $r['slot'] ?? $r['platform'] ?? '')) ?></td>
-                                    <?php if ($t === 'website_banners'): ?><td><?php if ($r['media_id']): ?><img class="rb065-thumb" src="/public-image.php?id=<?= (int)$r['media_id'] ?>" alt="Banner"><?php else: ?>—<?php endif ?></td><?php endif ?>
+                                    <?php if ($hasImage): ?><td class="rb667-images"><?php $shown = false; foreach ($imageFields as $imageField): $mediaId = (int)($r[$imageField] ?? 0); if ($mediaId <= 0) continue; $shown = true; ?><img class="rb065-thumb" data-rb-image src="/public-image.php?id=<?= $mediaId ?>" alt="<?= h((string)($r['title'] ?? $r['name'] ?? $r['slot'] ?? 'Record image')) ?>" loading="lazy"><?php endforeach; if (!$shown): ?><span class="rb667-empty">No Image</span><?php endif ?></td><?php endif ?>
                                     <?php if ($hasSort): ?><td><?= (int)$r['sort_order'] ?></td><?php endif ?>
                                     <?php if ($filterKey): $sv=(string)$r[$filterKey]; $sl=$filterKey==='active'?($sv==='1'?'Active':'Inactive'):ucfirst($sv); if ($t==='website_banners' && $sv==='published') { $now=gmdate('Y-m-d H:i:s'); $sl=(!empty($r['ends_at']) && $r['ends_at'] <= $now)?'Expired':((!empty($r['starts_at']) && $r['starts_at'] > $now)?'Scheduled':'Active'); } ?><td><span class="rb065-status <?= in_array($sl,['Active','Published'],true)?'rb065-on':'' ?>"><?= h($sl) ?></span><?php if ($t==='website_banners' && $sv==='published'): ?><small>Published</small><?php endif ?></td><?php endif ?>
                                     <?php if ($t==='website_banners'): ?><td><?php foreach (['starts_at','ends_at'] as $dk): ?><div><?= empty($r[$dk])?'—':h((new DateTimeImmutable($r[$dk],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('d M Y H:i')) ?></div><?php endforeach ?></td><?php endif ?>

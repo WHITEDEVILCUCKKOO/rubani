@@ -1,0 +1,21 @@
+/* One delegated preview system, including dynamically inserted images. */
+(()=>{if(document.querySelector('.rb66-dialog'))return;
+const selector='img:not([data-rb-image-ignore]), .rb065-preview canvas';
+const d=document.createElement('dialog');d.className='rb66-dialog';d.setAttribute('aria-label','Image Preview');d.innerHTML='<div class="rb66-head"><strong>Image Preview</strong><button type="button" data-close aria-label="Close">×</button></div><div class="rb66-stage"></div><div class="rb66-tools"><button type="button" data-minus aria-label="Zoom out">−</button><input type="range" min="0" max="150" step="1" value="100" aria-label="Zoom percentage"><span aria-live="polite">100%</span><button type="button" data-plus aria-label="Zoom in">+</button><button type="button" data-reset>Reset</button></div>';document.body.append(d);
+const stage=d.querySelector('.rb66-stage'),label=d.querySelector('.rb66-tools span');let level=100,previous=null,x=0,y=0,drag=null;
+const range=d.querySelector('input[type=range]');
+// 100% means fit to viewport; 0% means minimum visible scale (1%).
+function render(){const copy=stage.firstElementChild;if(!copy)return;const w=copy instanceof HTMLCanvasElement?copy.width:copy.naturalWidth,h=copy instanceof HTMLCanvasElement?copy.height:copy.naturalHeight;if(!w||!h)return;const fit=Math.min((stage.clientWidth-24)/w,(stage.clientHeight-24)/h,1);const scale=Math.max(1,level)/100;const bw=w*fit,bh=h*fit;copy.style.width=bw+'px';copy.style.height=bh+'px';const mx=Math.max(0,(bw*scale-stage.clientWidth)/2),my=Math.max(0,(bh*scale-stage.clientHeight)/2);x=Math.max(-mx,Math.min(mx,x));y=Math.max(-my,Math.min(my,y));copy.style.transform=`translate(${x}px,${y}px) scale(${scale})`;}
+function zoom(n){level=Math.max(0,Math.min(150,Math.round(n)));range.value=level;label.textContent=level+'%';render();}
+range.addEventListener('input',()=>zoom(Number(range.value)));
+stage.addEventListener('wheel',e=>{e.preventDefault();zoom(level+(e.deltaY<0?5:-5));},{passive:false});
+stage.addEventListener('pointerdown',e=>{if(e.button!==0||drag)return;drag={id:e.pointerId,x:e.clientX-x,y:e.clientY-y};stage.setPointerCapture(e.pointerId);stage.classList.add('rb66-dragging');});
+stage.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;x=e.clientX-drag.x;y=e.clientY-drag.y;render();});
+function stop(e){if(drag&&drag.id===e.pointerId){drag=null;stage.classList.remove('rb66-dragging');}}
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>stage.addEventListener(n,stop));
+new ResizeObserver(render).observe(stage);
+function eligible(el){return el&&!d.contains(el)&&!el.closest('header,nav,[data-rb-image-ignore]')&&(!el.closest('button,a')||el.hasAttribute('data-rb-image'))&&!el.hidden;}
+function prepare(){document.querySelectorAll(selector).forEach(el=>{if(eligible(el)&&!el.hasAttribute('data-rb-image-ready')){el.setAttribute('data-rb-image-ready','');el.tabIndex=0;el.setAttribute('aria-label',(el.alt||'Image')+' — open preview');}});}
+function open(el){if(!eligible(el))return;previous=el;stage.replaceChildren();let copy;if(el instanceof HTMLCanvasElement){copy=document.createElement('canvas');copy.width=el.width;copy.height=el.height;copy.getContext('2d').drawImage(el,0,0);}else{copy=new Image();copy.src=el.currentSrc||el.src;copy.alt=el.alt||'Image preview';}stage.append(copy);x=y=0;copy.draggable=false;copy.addEventListener("load",render,{once:true});d.showModal();zoom(100);requestAnimationFrame(render);}
+document.addEventListener('click',e=>{const el=e.target.closest(selector);if(eligible(el)){e.preventDefault();open(el);}});document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-rb-image-ready]')&&eligible(e.target)){e.preventDefault();open(e.target);}});
+d.querySelector('[data-close]').onclick=()=>d.close();d.querySelector('[data-minus]').onclick=()=>zoom(level-10);d.querySelector('[data-plus]').onclick=()=>zoom(level+10);d.querySelector('[data-reset]').onclick=()=>{x=y=0;zoom(100);};d.addEventListener('click',e=>{if(e.target===d)d.close();});d.addEventListener('close',()=>{drag=null;stage.classList.remove("rb66-dragging");stage.replaceChildren();previous?.focus();});prepare();new MutationObserver(prepare).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});})();

@@ -36,16 +36,21 @@ function rb064_money($minor,$currency): string { return ($currency==='INR'?'₹'
     <!-- SEO CODE END -->
     <?php require __DIR__.'/includes/top-links.php'; ?>
     <link rel="stylesheet" href="/assets/frontend/css/homepage.css?v=1">
+<link rel="stylesheet" href="/assets/frontend/css/hero-slider.css">
+<script src="/assets/frontend/js/hero-slider.js" defer></script>
 </head>
 <body class="rb06-site">
 <?php require __DIR__.'/includes/header.php'; ?>
 <main class="rb064-home">
 <!-- STYLE: homepage-only styles, no global selectors -->
 
-<!-- SECTION: hero -->
-<section class="rb064-hero"><div class="rb064-wrap rb064-split"><div><span class="rb064-tag">Welcome to <?= h($homeName) ?></span><h1><?= h($hero['title']) ?></h1><p><?= h($hero['body'] ?? '') ?></p><?php rb065_banner_button($hero); ?></div><div><?php rb064_image($hero['media_id'], $hero['title']); ?></div></div></section>
-<!-- SECTION: additional banners -->
-<?php if(count($banners)>1): ?><section class="rb064-block"><div class="rb064-wrap rb064-grid"><?php foreach(array_slice($banners,1) as $b): ?><article class="rb064-card rb064-reveal"><?php rb064_image($b['media_id'],$b['title']); ?><div class="rb064-pad"><h3><?= h($b['title']) ?></h3><p><?= h($b['body']??'') ?></p><?php rb065_banner_button($b); ?></div></article><?php endforeach; ?></div></section><?php endif; ?>
+<!-- SECTION: hero slider -->
+<section class="rb064-hero rb66-slider" aria-label="Featured banners">
+<?php foreach ($banners ?: [$hero] as $i=>$slide): ?>
+<div class="rb064-wrap rb064-split rb66-slide" <?= $i ? 'hidden' : '' ?>><div><span class="rb064-tag">Welcome to <?= h($homeName) ?></span><h1><?= h($slide['title']) ?></h1><p><?= h($slide['body'] ?? '') ?></p><?php rb065_banner_button($slide); ?></div><div><?php rb064_image($slide['media_id'], $slide['title']); ?></div></div>
+<?php endforeach; ?>
+<?php if(count($banners)>1): ?><div class="rb66-controls" hidden><button type="button" data-prev aria-label="Previous banner">‹</button><?php foreach($banners as $i=>$slide): ?><button type="button" data-slide="<?= $i ?>" aria-label="Banner <?= $i+1 ?>">●</button><?php endforeach; ?><button type="button" data-next aria-label="Next banner">›</button><button type="button" data-pause>Pause</button></div><?php endif; ?>
+</section>
 <!-- SECTION: categories -->
 <?php if($categories): ?><section class="rb064-block"><div class="rb064-wrap"><h2>Explore Categories</h2><div class="rb064-grid"><?php foreach($categories as $c): ?><article class="rb064-card rb064-pad rb064-reveal"><h3><?= h($c['name']) ?></h3><a class="rb064-btn" href="/courses.php">Browse Courses</a></article><?php endforeach; ?></div></div></section><?php endif; ?>
 <!-- SECTION: latest published courses -->
