@@ -4,13 +4,13 @@ $rbName=rb06_site_name(); $rbLogo=rb06_branding('logo');
 $rbNav=rb06_navigation('header') ?: rb06_default_navigation();
 $rbCourses=rb06_menu_courses();
 $rbUser=current_user();
-$rbDash=$rbUser && privileged((int)$rbUser['id']) ? '/crm.php' : '/auth.php';
+$rbDash='/student-login';
 ?>
 <header class="rb06h">
 <div class="rb06h-top"><div class="rb06h-wrap rb06h-contacts">
 <?php foreach(rb06_contacts() as $c): $phone=$c['kind']==='phone'; ?>
 <a href="<?= h(($phone?'tel:':'mailto:').$c['value']) ?>"><span aria-hidden="true"><?= $phone?'☎':'✉' ?></span> <?= h($c['value']) ?></a>
-<?php endforeach; ?></div></div>
+<?php endforeach; ?><a href="/admin-login">Admin Login</a></div></div>
 <div class="rb06h-wrap rb06h-main">
 <a class="rb06h-brand" href="/" aria-label="<?= h($rbName) ?>"><?php if($rbLogo): ?><img src="<?= h(rb06_image_url($rbLogo['media_id'])) ?>" alt="<?= h($rbName) ?>"><?php else: ?><?= h($rbName) ?><?php endif; ?></a>
 <button type="button" class="rb06h-toggle" aria-expanded="false" aria-controls="rb06h-nav">☰ Menu</button>
@@ -23,4 +23,4 @@ $rbDash=$rbUser && privileged((int)$rbUser['id']) ? '/crm.php' : '/auth.php';
 <span><b><?= h($c['title']) ?></b><small><?= h($c['category'].($c['subcategory']?' / '.$c['subcategory']:'')) ?></small></span></a><?php endforeach; ?>
 <a class="rb06h-all" href="/courses.php">View all courses →</a></div></details>
 <?php else: ?><a href="<?= h($url) ?>"><?= h($n['label']) ?></a><?php endif; endforeach; ?>
-<a class="rb06h-dashboard" href="<?= h($rbDash) ?>">Dashboard</a></nav></div></header>
+<a class="rb06h-dashboard" href="<?= h($rbDash) ?>"><?= $rbUser && ($_SESSION['portal']??'')==='student' ? 'Dashboard' : 'Student Login' ?></a></nav></div></header>

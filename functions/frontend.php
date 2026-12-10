@@ -233,5 +233,5 @@ function rb613_coupons(): array {
 }
 
 // Public About page content, ordered and filtered on the server.
-function rb614_sections(): array { return array_column(rb06_rows('SELECT * FROM about_sections WHERE active=1'),null,'section_key'); }
+function rb614_sections(): array { return array_column(rb06_rows('SELECT * FROM about_sections WHERE active=1 ORDER BY sort_order,id'),null,'section_key'); }
 function rb614_team(): array { return rb06_rows('SELECT * FROM about_team WHERE active=1 ORDER BY sort_order,id'); }

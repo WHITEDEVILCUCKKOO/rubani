@@ -44,7 +44,7 @@ function rb5pageurl(int $n):string{return 'videos.php?'.http_build_query(array_m
                     </svg><span><?= h((string)($u['username'] ?? 'Account')) ?></span><svg viewBox="0 0 24 24">
                         <path d="m6 9 6 6 6-6" />
                     </svg></summary>
-                <div class="rb04-profile-menu"><a href="index.php">My account / sign out</a></div>
+                <div class="rb04-profile-menu"><a href="/auth.php">My account / sign out</a></div>
             </details>
         </div>
     </header>

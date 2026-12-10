@@ -1,0 +1,12 @@
+/* Footer social icons: scoped to avoid affecting existing links. */
+.rb06f .rbFSocial26-list{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0 20px}
+.rb06f .rbFSocial26-list a.rbFSocial26-icon{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;flex:0 0 42px;margin:0;padding:0;border:1px solid rgba(255,255,255,.25);border-radius:50%;color:#fff;text-decoration:none;background:#526579;transition:transform .2s,box-shadow .2s}
+.rb06f .rbFSocial26-list a.rbFSocial26-facebook{background:#1877f2}
+.rb06f .rbFSocial26-list a.rbFSocial26-instagram{background:linear-gradient(135deg,#833ab4,#e1306c,#f77737)}
+.rb06f .rbFSocial26-list a.rbFSocial26-youtube{background:#e00000}
+.rb06f .rbFSocial26-list a.rbFSocial26-linkedin{background:#0a66c2}
+.rb06f .rbFSocial26-list a.rbFSocial26-x{background:#000}
+.rb06f .rbFSocial26-icon svg{display:block;width:22px;height:22px;flex-shrink:0}
+.rb06f .rbFSocial26-list a:hover{transform:translateY(-4px);box-shadow:0 5px 14px #0005;color:#fff}
+.rb06f .rbFSocial26-list a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.rb06f .rbFSocial26-list a{transition:none}.rb06f .rbFSocial26-list a:hover{transform:none}}

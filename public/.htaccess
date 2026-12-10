@@ -2,3 +2,5 @@ Options -Indexes
 <FilesMatch "^\.">
 Require all denied
 </FilesMatch>
+RewriteEngine On
+RewriteRule ^(student-login|admin-login|system-access)/?$ $1.php [END]

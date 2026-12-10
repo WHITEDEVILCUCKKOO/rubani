@@ -129,7 +129,11 @@ function crm_modules(): array
             'name' => 'text',
             'address' => 'body',
             'map_url' => '?url',
+            'direction_url' => '?url',
+            'show_contact' => $b, 'show_footer' => $b,
+            'show_address' => $b, 'show_directions' => $b,
             'whatsapp' => '?text',
+            'business_hours' => '?text',
             'active' => $b
         ]],
 
@@ -180,8 +184,9 @@ function crm_modules(): array
     }
 
     // About page modules reuse existing website permissions.
-    $m['about_sections'] = ['website', ['section_key'=>['banner','mission','vision'], 'title'=>'text','body'=>'?body','media_id'=>'?ref:media_library','active'=>$b]];
+    $m['about_sections'] = ['website', ['section_key'=>'slug', 'sort_order'=>'uint', 'title'=>'text','body'=>'?body','media_id'=>'?ref:media_library','active'=>$b]];
     $m['about_team'] = ['website', ['name'=>'text','designation'=>'text','introduction'=>'?body','description'=>'?body','media_id'=>'?ref:media_library','social_url'=>'?url','sort_order'=>'uint','active'=>$b]];
+    $m['contact_messages'] = ['contacts', ['name'=>'text','email'=>'?text','phone'=>'?text','subject'=>'?text','message'=>'body','status'=>['new','read','replied','closed']]];
     return $m;
 }
 
@@ -468,6 +473,12 @@ function crm_save(array $u, string $t, array $m, int $id): void
             foreach ($m[1] as $k => $type) {
 
                 $raw = field($k);
+                if ($t === 'about_sections' && $k === 'section_key') {
+                    $raw = strtolower(trim($raw));
+                    if ($raw === '__custom__') $raw = strtolower(trim(field('custom_section_key')));
+                    if (strlen($raw) > 100 || in_array($raw, ['team','rb04-editor'], true)) throw new DomainException('Invalid or reserved section key');
+                    if (one('SELECT id FROM about_sections WHERE section_key=? AND id<>?', [$raw,(int)$id])) throw new DomainException('Section key already exists');
+                }
                 // Upload only for the two explicitly supported image fields.
                 if (($t === 'courses' && $k === 'thumbnail_id') || (in_array($t, ['website_branding','website_banners','about_sections','about_team'], true) && $k === 'media_id')) {
                     if ($t === 'website_banners' && $id && $raw === '') $raw = (string)($old['media_id'] ?? '');
@@ -508,6 +519,10 @@ function crm_save(array $u, string $t, array $m, int $id): void
                     );
                 }
 
+                if ($t === 'office_locations' && in_array($k,['map_url','direction_url'],true) && trim($raw)!=='') {
+                    require_once __DIR__.'/office-maps.php';
+                    if (!rb6152_google_url($raw,$k==='map_url')) throw new DomainException($k==='map_url'?'Use a Google Maps embed URL.':'Use a normal Google Maps share or directions URL, not an embed URL.');
+                }
                 $v[$k] = crm_value($type, $raw);
             }
 

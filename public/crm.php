@@ -17,6 +17,18 @@ if ($dashboard && $_SERVER['REQUEST_METHOD'] === 'POST') {
     http_response_code(405);
     exit;
 }
+$inbox = $t === 'contact_messages';
+$unread = isset($modules['contact_messages']) ? (int)one("SELECT COUNT(*) AS n FROM contact_messages WHERE status='new'")['n'] : 0;
+if ($inbox && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: application/json');
+    post_guard();
+    if (!allowed((int)$u['id'], 'contacts.update') || field('action') !== 'mark_read') { http_response_code(403); echo json_encode(['ok'=>false]); exit; }
+    try {
+        run("UPDATE contact_messages SET status='read' WHERE id=? AND status='new'", [(int)($_POST['message_id'] ?? 0)]);
+        echo json_encode(['ok'=>true, 'unread'=>(int)one("SELECT COUNT(*) AS n FROM contact_messages WHERE status='new'")['n']]);
+    } catch (Throwable $e) { http_response_code(500); echo json_encode(['ok'=>false]); }
+    exit;
+}
 if (!$dashboard) {
     if (!isset($modules[$t])) {
         http_response_code(403);
@@ -49,7 +61,7 @@ if (!$dashboard) {
     $clauses = [];
     $args = [];
     if ($q !== '') {
-        $searchCols = array_intersect(array_keys($m[1]), ['name', 'title', 'slug', 'label', 'value', 'platform', 'slot', 'description', 'address', 'code']);
+        $searchCols = array_intersect(array_keys($m[1]), ['name', 'title', 'slug', 'label', 'value', 'platform', 'slot', 'description', 'address', 'code', 'subject', 'email', 'phone', 'message']);
         $parts = ['CAST(id AS CHAR) LIKE ?'];
         $args[] = '%' . $q . '%';
         foreach ($searchCols as $col) {
@@ -97,6 +109,9 @@ $edit = !$dashboard && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.creat
     <script src="assets/crm-banner.js" defer></script>
     <link rel="stylesheet" href="/assets/crm-image.css?v=667">
     <script src="/assets/crm-image.js?v=667" defer></script>
+<link rel="stylesheet" href="/assets/crm-inbox.css">
+<link rel="stylesheet" href="/assets/crm-office.css">
+<script src="/assets/crm-inbox.js" defer></script>
 </head>
 
 <body class="rb04">
@@ -136,20 +151,21 @@ $edit = !$dashboard && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.creat
                             <path d="M4 10v4h4l10 5V5L8 10zM8 14l2 6" /><?php else: ?>
                             <rect x="4" y="4" width="16" height="16" rx="3" />
                             <path d="M4 9h16M9 9v11" /><?php endif ?>
-                    </svg><span><?= h(($key === 'coupons' ? 'Promo Codes' : ucwords(str_replace('_', ' ', $key)))) ?></span></a><?php endforeach;
+                    </svg><span><?= h(($key === 'coupons' ? 'Promo Codes' : ucwords(str_replace('_', ' ', $key)))) ?></span><?php if ($key === 'contact_messages'): ?><small class="rb615-count" id="rb615-nav-count" <?= $unread ? '' : 'hidden' ?>><?= $unread ?></small><?php endif ?></a><?php endforeach;
                                                                                         if ($lastGroup !== '') echo '</details>'; ?>
         </nav>
         <main><?php if (!empty($_SESSION['rb04_saved'])): unset($_SESSION['rb04_saved']); ?><div class="rb04-toast" role="status">Saved successfully.</div><?php endif ?>
             <div class="rb04-kicker">MANAGEMENT / WORKSPACE</div>
             <?php if ($dashboard): ?><h1>Dashboard</h1>
                 <div class="rb04-stats"><?php foreach (['Courses' => ['courses.view', 'SELECT COUNT(*) AS n FROM courses'], 'Published courses' => ['courses.view', "SELECT COUNT(*) AS n FROM courses WHERE status='published'"], 'Categories' => ['categories.view', 'SELECT COUNT(*) AS n FROM categories'], 'Orders' => ['orders.view', 'SELECT COUNT(*) AS n FROM orders'], 'Enrollments' => ['enrollments.view', 'SELECT COUNT(*) AS n FROM enrollments']] as $label => $stat): if (!allowed((int)$u['id'], $stat[0])) continue; ?><article><span><?= h($label) ?></span><strong><?= (int)one($stat[1])['n'] ?></strong></article><?php endforeach ?></div>
-                <p>Choose a module from the sidebar to manage records.</p><?php else: ?>
+                <p>Choose a module from the sidebar to manage records.</p><?php elseif ($inbox): require __DIR__ . "/includes/crm-inbox.php"; else: ?>
                 <h1><?= h(($t === 'coupons' ? 'Promo Codes' : ucwords(str_replace('_', ' ', $t)))) ?></h1><?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif ?><?php if ($edit): ?><form method="post" enctype="multipart/form-data" class="rb04-form" id="rb04-editor">
                         <h2><?= $id ? 'Edit' : 'Add' ?> record</h2><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="save"><?php foreach ($m[1] as $k => $type): $v = (string)($record[$k] ?? ($k === 'sort_order' ? '0' : ''));
                                                                                                                                                                                     if ($t === 'coupons' && !$id && str_starts_with($k, 'display_')) $v = in_array($k, ['display_title','display_discount','display_code','display_copy'], true) ? '1' : '0';
+if ($t==='office_locations' && !$id && in_array($k,['show_contact','show_address','show_directions'],true)) $v='1';
 $base = is_string($type) ? ltrim($type, '?') : '';
                                                                                                                                                                                     if ($base === 'date' && $v !== '') $v = (new DateTimeImmutable($v, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('Y-m-d\TH:i');
-                                                                                                                                                                                    if (($k === 'discount_value' || str_ends_with($k, '_minor')) && $v !== '') $v = number_format((int)$v / 100, 2, '.', ''); ?><label><?= h(str_ends_with($k, '_minor') ? str_replace('_', ' ', substr($k, 0, -6)) . ' (₹)' : str_replace('_', ' ', preg_replace('/_id$/', '', $k))) ?><?php if (is_array($type)): ?><select name="<?= h($k) ?>"><?php foreach (array_unique([...$type, ...($v !== '' ? [$v] : [])]) as $opt): ?><option value="<?= h($opt) ?>" <?= $v === $opt ? 'selected' : '' ?>><?= h(
+                                                                                                                                                                                    if (($k === 'discount_value' || str_ends_with($k, '_minor')) && $v !== '') $v = number_format((int)$v / 100, 2, '.', ''); ?><label><?= h(str_ends_with($k, '_minor') ? str_replace('_', ' ', substr($k, 0, -6)) . ' (₹)' : str_replace('_', ' ', preg_replace('/_id$/', '', $k))) ?><?php if ($t === 'about_sections' && $k === 'section_key'): ?><select name="section_key"><option value="banner" <?= $v==='banner'?'selected':'' ?>>Banner</option><option value="mission" <?= $v==='mission'?'selected':'' ?>>Mission</option><option value="vision" <?= $v==='vision'?'selected':'' ?>>Vision</option><?php if ($v!=='' && !in_array($v,['banner','mission','vision'],true)): ?><option selected value="<?= h($v) ?>"><?= h($v) ?></option><?php endif ?><option value="__custom__">+ Add Custom Section</option></select><small>For a new custom section, select Add Custom Section and enter its key below.</small></label><label>Custom Section Key<input name="custom_section_key" placeholder="our-history" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*"><small>Unique lowercase key; also used as frontend HTML ID.</small><?php elseif (is_array($type)): ?><select name="<?= h($k) ?>"><?php foreach (array_unique([...$type, ...($v !== '' ? [$v] : [])]) as $opt): ?><option value="<?= h($opt) ?>" <?= $v === $opt ? 'selected' : '' ?>><?= h(
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ($t === 'website_contacts' && $k === 'slot')
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ? 'Slot ' . $opt
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     : ($opt === '0'
@@ -178,6 +194,7 @@ $base = is_string($type) ? ltrim($type, '?') : '';
                 <form method="get" class="rb04-filter"><input type="hidden" name="module" value="<?= h($t) ?>"><input name="q" placeholder="Search records" value="<?= h($q) ?>"><?php if ($filterKey): ?><select name="status">
                             <option value="">All statuses</option><?php foreach ($m[1][$filterKey] as $opt): ?><option value="<?= h($opt) ?>" <?= $status === $opt ? 'selected' : '' ?>><?= h($opt === '1' ? 'Active' : ($opt === '0' ? 'Inactive' : $opt)) ?></option><?php endforeach ?>
                         </select><?php endif ?><button>Filter</button><a href="?module=<?= h($t) ?>">Reset</a></form>
+                <?php if ($t==='office_locations'): require __DIR__.'/includes/crm-offices.php'; else: ?>
                 <div class="rb04-table">
                     <table>
                         <thead>
@@ -207,6 +224,7 @@ $base = is_string($type) ? ltrim($type, '?') : '';
                                 </tr><?php endwhile ?></tbody>
                     </table>
                 </div>
+                <?php endif ?>
                 <div class="rb04-pagination"><span>Showing <?= $total ? $offset + 1 : 0 ?>–<?= min($offset + 20, $total) ?> of <?= $total ?> records</span><?php if ($pages > 1): ?><div class="rb04-pages" role="navigation" aria-label="Record pages"><?php if ($page > 1): ?><a href="<?= h(rb04_page_link($t, $page - 1)) ?>" aria-label="Previous page">‹</a><?php endif;
                                                                                                                                                                                                                                                                                                                                                                 $nums = array_unique([1, ...range(max(1, $page - 2), min($pages, $page + 2)), $pages]);
                                                                                                                                                                                                                                                                                                                                                                 $prev = 0;

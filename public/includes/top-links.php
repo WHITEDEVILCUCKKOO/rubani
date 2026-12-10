@@ -15,9 +15,9 @@ $rb06Favicon = rb06_branding('favicon');
 if (!empty($rb06Favicon['media_id'])):
 ?>
 
-    <link rel="icon"
-          type="<?= h($rb06Favicon['mime']) ?>"
-          href="<?= h(rb06_image_url($rb06Favicon['media_id'])) ?>">
+      <link rel="icon"
+            type="<?= h($rb06Favicon['mime']) ?>"
+            href="<?= h(rb06_image_url($rb06Favicon['media_id'])) ?>">
 
 <?php endif; ?>
 
@@ -37,6 +37,8 @@ if (!empty($rb06Favicon['media_id'])):
 
 <link rel="stylesheet"
       href="/assets/frontend/css/header-refresh.css">
+
+<link rel="stylesheet" href="/assets/frontend/css/footer-social.css">
 
 <script src="/assets/frontend/js/header-refresh.js"
       defer></script>
