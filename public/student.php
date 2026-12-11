@@ -76,7 +76,7 @@ $profile = one('SELECT full_name,bio,avatar_key FROM user_profiles WHERE user_id
 $avatarPath = rb723_path($profile['avatar_key'] ?? '');
 $hasAvatar = $avatarPath && is_file($avatarPath);
 $name = $profile['full_name'] ?? $u['username'];
-$courses = run("SELECT c.id,c.title, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()) THEN 1 ELSE 0 END) AS active, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND e.ends_at IS NULL THEN 1 ELSE 0 END) AS lifetime, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() THEN e.ends_at END) AS expiry, MAX(p.completed_at) AS completed FROM enrollments e JOIN courses c ON c.id=e.course_id LEFT JOIN course_progress p ON p.course_id=c.id AND p.user_id=e.user_id WHERE e.user_id=? GROUP BY c.id,c.title ORDER BY c.title", [$uid])->get_result()->fetch_all(MYSQLI_ASSOC);
+$courses = run("SELECT c.id,c.title,c.thumbnail_id,c.slug,c.status, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()) THEN 1 ELSE 0 END) AS active, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND e.ends_at IS NULL THEN 1 ELSE 0 END) AS lifetime, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() THEN e.ends_at END) AS expiry, MAX(p.completed_at) AS completed FROM enrollments e JOIN courses c ON c.id=e.course_id LEFT JOIN course_progress p ON p.course_id=c.id AND p.user_id=e.user_id WHERE e.user_id=? GROUP BY c.id,c.title,c.thumbnail_id,c.slug,c.status ORDER BY c.title", [$uid])->get_result()->fetch_all(MYSQLI_ASSOC);
 $orders = run('SELECT order_no,total_minor,currency,status,created_at FROM orders WHERE user_id=? ORDER BY id DESC LIMIT 20', [$uid])->get_result()->fetch_all(MYSQLI_ASSOC);
 $active = count(array_filter($courses, fn($c) => $c['active']));
 $completed = count(array_filter($courses, fn($c) => $c['completed']));
@@ -95,6 +95,7 @@ function rb72_date($v)
     <link rel="stylesheet" href="/assets/student72.css">
     <script src="/assets/student72.js" defer></script>
     <script src="/assets/student724.js" defer></script>
+    <link rel="stylesheet" href="/assets/student74.css">
 </head>
 
 <body class="rb72">
@@ -151,11 +152,26 @@ function rb72_date($v)
             </div>
         </div>
         <section id="courses" data-rb72-panel>
-            <div class="rb72-panel"><?php if (!$courses): ?><p>You have not enrolled in any courses yet.</p><a href="/courses.php">Browse available courses</a><?php else: foreach ($courses as $c): ?><article class="rb72-course">
-                            <h3><?= h($c['title']) ?></h3>
-                            <p><?= $c['active'] ? 'Active' : 'Access unavailable' ?> · <?= $c['lifetime'] ? 'Lifetime' : h(rb72_date($c['expiry'])) ?></p><small>Lesson player will be available in the next update.</small>
-                        </article><?php endforeach;
-                                                                                                                                                            endif; ?></div>
+            <?php if (!$courses): ?><div class="rb72-panel">
+                    <p>You have not enrolled in any courses yet.</p><a href="/courses.php">Browse available courses</a>
+                </div><?php else: ?>
+                <div class="rb74-grid">
+                    <?php foreach ($courses as $c):
+                            $available = (bool)$c['active'] && $c['status'] === 'published';
+                            $days = $c['expiry'] ? max(0, (int)ceil(((new DateTimeImmutable($c['expiry'], new DateTimeZone('UTC')))->getTimestamp() - time()) / 86400)) : 0;
+                    ?>
+                        <article class="rb74-course">
+                            <?php if ($c['thumbnail_id']): ?><img class="rb74-cover" src="/public-image.php?id=<?= (int)$c['thumbnail_id'] ?>" alt="" loading="lazy"><?php else: ?><div class="rb74-cover rb74-placeholder">My Rubani · Learning</div><?php endif ?>
+                            <div class="rb74-content"><span class="rb74-status <?= $available ? 'rb74-active' : '' ?>"><?= $available ? 'Active' : 'Access unavailable' ?></span>
+                                <h3><?= h($c['title']) ?></h3>
+                                <p><?= $available && $c['lifetime'] ? 'Lifetime access' : ($available ? $days . ' days remaining' : 'Access unavailable') ?></p>
+                                <p>Expiry: <?= $c['lifetime'] ? 'Lifetime' : h(rb72_date($c['expiry'])) ?></p>
+                                <p><?= $c['completed'] ? 'Completed' : 'Completion not recorded' ?></p>
+                                <div class="rb74-progress" role="progressbar" aria-label="Course completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $c['completed'] ? 100 : 0 ?>"><span class="<?= $c['completed'] ? 'rb74-complete' : '' ?>"></span></div>
+                                <?php if ($available): ?><a class="rb74-action" href="/course-details.php?slug=<?= rawurlencode($c['slug']) ?>">View course details</a><small>Learning player coming in the next update.</small><?php else: ?><span class="rb74-disabled">Access unavailable</span><?php endif ?>
+                            </div>
+                        </article><?php endforeach ?>
+                </div><?php endif ?>
         </section>
         <section id="orders" data-rb72-panel>
             <div class="rb72-panel rb72-scroll"><?php if (!$orders): ?><p>No orders yet.</p><?php else: ?><table>

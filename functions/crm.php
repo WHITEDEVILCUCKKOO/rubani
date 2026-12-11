@@ -105,11 +105,33 @@ function crm_modules(): array
         // =================================================
 
         'coupons' => ['coupons', [
-            'code'=>'text', 'title'=>'text', 'description'=>'?body',
-            'discount_type'=>['percent','fixed'], 'discount_value'=>'positive',
-            'maximum_minor'=>'?uint', 'minimum_minor'=>'uint',
-            'usage_limit'=>'?positive', 'per_user_limit'=>'?positive',
-            'starts_at'=>'?date', 'ends_at'=>'?date', 'active'=>$b, 'show_website'=>$b, 'display_title'=>$b, 'display_discount'=>$b, 'display_code'=>$b, 'display_copy'=>$b, 'display_description'=>$b, 'display_remaining'=>$b, 'display_total'=>$b, 'display_minimum'=>$b, 'display_maximum'=>$b, 'display_expiry'=>$b, 'display_countdown'=>$b, 'display_courses'=>$b, 'display_explore'=>$b, 'ticket_color'=>['orange','cyan','pink','purple','green','blue']
+            'code' => 'text',
+            'title' => 'text',
+            'description' => '?body',
+            'discount_type' => ['percent', 'fixed'],
+            'discount_value' => 'positive',
+            'maximum_minor' => '?uint',
+            'minimum_minor' => 'uint',
+            'usage_limit' => '?positive',
+            'per_user_limit' => '?positive',
+            'starts_at' => '?date',
+            'ends_at' => '?date',
+            'active' => $b,
+            'show_website' => $b,
+            'display_title' => $b,
+            'display_discount' => $b,
+            'display_code' => $b,
+            'display_copy' => $b,
+            'display_description' => $b,
+            'display_remaining' => $b,
+            'display_total' => $b,
+            'display_minimum' => $b,
+            'display_maximum' => $b,
+            'display_expiry' => $b,
+            'display_countdown' => $b,
+            'display_courses' => $b,
+            'display_explore' => $b,
+            'ticket_color' => ['orange', 'cyan', 'pink', 'purple', 'green', 'blue']
         ]],
         'website_contacts' => ['contacts', [
             'kind' => ['phone', 'email'],
@@ -130,8 +152,10 @@ function crm_modules(): array
             'address' => 'body',
             'map_url' => '?url',
             'direction_url' => '?url',
-            'show_contact' => $b, 'show_footer' => $b,
-            'show_address' => $b, 'show_directions' => $b,
+            'show_contact' => $b,
+            'show_footer' => $b,
+            'show_address' => $b,
+            'show_directions' => $b,
             'whatsapp' => '?text',
             'business_hours' => '?text',
             'active' => $b
@@ -184,9 +208,9 @@ function crm_modules(): array
     }
 
     // About page modules reuse existing website permissions.
-    $m['about_sections'] = ['website', ['section_key'=>'slug', 'sort_order'=>'uint', 'title'=>'text','body'=>'?body','media_id'=>'?ref:media_library','active'=>$b]];
-    $m['about_team'] = ['website', ['name'=>'text','designation'=>'text','introduction'=>'?body','description'=>'?body','media_id'=>'?ref:media_library','social_url'=>'?url','sort_order'=>'uint','active'=>$b]];
-    $m['contact_messages'] = ['contacts', ['name'=>'text','email'=>'?text','phone'=>'?text','subject'=>'?text','message'=>'body','status'=>['new','read','replied','closed']]];
+    $m['about_sections'] = ['website', ['section_key' => 'slug', 'sort_order' => 'uint', 'title' => 'text', 'body' => '?body', 'media_id' => '?ref:media_library', 'active' => $b]];
+    $m['about_team'] = ['website', ['name' => 'text', 'designation' => 'text', 'introduction' => '?body', 'description' => '?body', 'media_id' => '?ref:media_library', 'social_url' => '?url', 'sort_order' => 'uint', 'active' => $b]];
+    $m['contact_messages'] = ['contacts', ['name' => 'text', 'email' => '?text', 'phone' => '?text', 'subject' => '?text', 'message' => 'body', 'status' => ['new', 'read', 'replied', 'closed']]];
     return $m;
 }
 
@@ -327,7 +351,8 @@ function crm_value($type, string $v)
 // =========================================================
 
 // Shared cover selection for CRM and public events.
-function rb6111_event_cover(int $eventId): int {
+function rb6111_event_cover(int $eventId): int
+{
     return (int)(one("SELECT ei.media_id FROM event_images ei JOIN media_library ml ON ml.id=ei.media_id WHERE ei.event_id=? AND ml.visibility='public' AND ml.mime LIKE 'image/%' ORDER BY CASE WHEN ei.slot='cover' THEN 0 WHEN ei.slot IN ('banner','thumbnail') THEN 1 ELSE 2 END,ei.sort_order,ei.id LIMIT 1", [$eventId])['media_id'] ?? 0);
 }
 
@@ -435,10 +460,10 @@ function crm_save(array $u, string $t, array $m, int $id): void
 
             if ($t === 'coupons') {
                 if (one('SELECT id FROM coupon_usage WHERE promotion_id=? LIMIT 1', [$id])) {
-                    run('UPDATE coupons SET active=0,show_website=0 WHERE id=?',[$id]);
+                    run('UPDATE coupons SET active=0,show_website=0 WHERE id=?', [$id]);
                 } else {
-                    run('DELETE FROM coupon_targets WHERE promotion_id=?',[$id]);
-                    run('DELETE FROM coupons WHERE id=?',[$id]);
+                    run('DELETE FROM coupon_targets WHERE promotion_id=?', [$id]);
+                    run('DELETE FROM coupons WHERE id=?', [$id]);
                 }
             } elseif (in_array($t, [
                 'courses',
@@ -473,57 +498,63 @@ function crm_save(array $u, string $t, array $m, int $id): void
             foreach ($m[1] as $k => $type) {
 
                 $raw = field($k);
-                if ($t === 'about_sections' && $k === 'section_key') {
-                    $raw = strtolower(trim($raw));
-                    if ($raw === '__custom__') $raw = strtolower(trim(field('custom_section_key')));
-                    if (strlen($raw) > 100 || in_array($raw, ['team','rb04-editor'], true)) throw new DomainException('Invalid or reserved section key');
-                    if (one('SELECT id FROM about_sections WHERE section_key=? AND id<>?', [$raw,(int)$id])) throw new DomainException('Section key already exists');
-                }
-                // Upload only for the two explicitly supported image fields.
-                if (($t === 'courses' && $k === 'thumbnail_id') || (in_array($t, ['website_branding','website_banners','about_sections','about_team'], true) && $k === 'media_id')) {
-                    if ($t === 'website_banners' && $id && $raw === '') $raw = (string)($old['media_id'] ?? '');
-                    if (isset($_FILES['rb06_image']) && $_FILES['rb06_image']['error'] !== UPLOAD_ERR_NO_FILE) {
-                        $raw = (string)rb06_crm_upload_image($u, $uploadedPath);
+                try {
+                    if ($t === 'about_sections' && $k === 'section_key') {
+                        $raw = strtolower(trim($raw));
+                        if ($raw === '__custom__') $raw = strtolower(trim(field('custom_section_key')));
+                        if (strlen($raw) > 100 || in_array($raw, ['team', 'rb04-editor'], true)) throw new DomainException('Invalid or reserved section key');
+                        if (one('SELECT id FROM about_sections WHERE section_key=? AND id<>?', [$raw, (int)$id])) throw new DomainException('Section key already exists');
                     }
-                    if ($raw !== '' && !one("SELECT id FROM media_library WHERE id=? AND visibility='public' AND mime IN ('image/jpeg','image/png','image/webp')", [$raw])) {
-                        throw new DomainException('Select a public JPG, PNG or WebP image');
+                    // Upload only for the two explicitly supported image fields.
+                    if (($t === 'courses' && $k === 'thumbnail_id') || (in_array($t, ['website_branding', 'website_banners', 'about_sections', 'about_team'], true) && $k === 'media_id')) {
+                        if ($t === 'website_banners' && $id && $raw === '') $raw = (string)($old['media_id'] ?? '');
+                        if (isset($_FILES['rb06_image']) && $_FILES['rb06_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+                            $raw = (string)rb06_crm_upload_image($u, $uploadedPath);
+                        }
+                        if ($raw !== '' && !one("SELECT id FROM media_library WHERE id=? AND visibility='public' AND mime IN ('image/jpeg','image/png','image/webp')", [$raw])) {
+                            throw new DomainException('Select a public JPG, PNG or WebP image');
+                        }
                     }
-                }
 
-                // Convert rupees to paise.
+                    // Convert rupees to paise.
 
-                if ($k === 'discount_value' && in_array($t,['offers','coupons'],true)) {
-                    if (!preg_match('/^[0-9]{1,7}(?:\.[0-9]{1,2})?$/D',$raw)) throw new DomainException('Invalid discount');
-                    $raw = (string)round((float)$raw*100);
-                }
-                if (str_ends_with($k, '_minor') && !($raw === '' && str_starts_with($type,'?'))) {
+                    if ($k === 'discount_value' && in_array($t, ['offers', 'coupons'], true)) {
+                        if (!preg_match('/^[0-9]{1,7}(?:\.[0-9]{1,2})?$/D', $raw)) throw new DomainException('Invalid discount');
+                        $raw = (string)round((float)$raw * 100);
+                    }
+                    if (str_ends_with($k, '_minor') && !($raw === '' && str_starts_with($type, '?'))) {
 
-                    if (!preg_match(
-                        '/^[0-9]{1,7}(?:\.[0-9]{1,2})?$/D',
-                        $raw
-                    )) {
-                        throw new DomainException(
-                            'Invalid rupee amount'
+                        if (!preg_match(
+                            '/^[0-9]{1,7}(?:\.[0-9]{1,2})?$/D',
+                            $raw
+                        )) {
+                            throw new DomainException(
+                                'Invalid rupee amount'
+                            );
+                        }
+
+                        $parts = explode('.', $raw);
+
+                        $raw = (string)(
+                            (int)$parts[0] * 100 +
+                            (int)str_pad(
+                                $parts[1] ?? '',
+                                2,
+                                '0'
+                            )
                         );
                     }
 
-                    $parts = explode('.', $raw);
-
-                    $raw = (string)(
-                        (int)$parts[0] * 100 +
-                        (int)str_pad(
-                            $parts[1] ?? '',
-                            2,
-                            '0'
-                        )
-                    );
+                    if ($t === 'office_locations' && in_array($k, ['map_url', 'direction_url'], true) && trim($raw) !== '') {
+                        require_once __DIR__ . '/office-maps.php';
+                        if (!rb6152_google_url($raw, $k === 'map_url')) throw new DomainException($k === 'map_url' ? 'Use a Google Maps embed URL.' : 'Use a normal Google Maps share or directions URL, not an embed URL.');
+                    }
+                    $v[$k] = crm_value($type, $raw);
+                } catch (DomainException $e) {
+                    $GLOBALS['rb74_field'] = $k;
+                    if (isset($_FILES['rb06_image']) && $_FILES['rb06_image']['error'] !== UPLOAD_ERR_NO_FILE && in_array($k, ['media_id', 'thumbnail_id'], true)) $GLOBALS['rb74_field'] = 'rb06_image';
+                    throw $e;
                 }
-
-                if ($t === 'office_locations' && in_array($k,['map_url','direction_url'],true) && trim($raw)!=='') {
-                    require_once __DIR__.'/office-maps.php';
-                    if (!rb6152_google_url($raw,$k==='map_url')) throw new DomainException($k==='map_url'?'Use a Google Maps embed URL.':'Use a normal Google Maps share or directions URL, not an embed URL.');
-                }
-                $v[$k] = crm_value($type, $raw);
             }
 
 
@@ -549,7 +580,7 @@ function crm_save(array $u, string $t, array $m, int $id): void
                 if (!is_array($config)) $config = [];
                 $label = trim(field('banner_button_text'));
                 $url = trim(field('banner_button_url'));
-                if (strlen($label)>100 || strlen($url)>500 || ($url !== '' && !preg_match('~^/(?!/)[a-zA-Z0-9/_?&=.%#-]*$~D', $url))) throw new DomainException('Use a valid internal button URL and short label');
+                if (strlen($label) > 100 || strlen($url) > 500 || ($url !== '' && !preg_match('~^/(?!/)[a-zA-Z0-9/_?&=.%#-]*$~D', $url))) throw new DomainException('Use a valid internal button URL and short label');
                 $config['button_text'] = $label;
                 $config['button_url'] = $url;
                 $v['config'] = json_encode($config, JSON_THROW_ON_ERROR);
@@ -619,7 +650,7 @@ function crm_save(array $u, string $t, array $m, int $id): void
             // =============================================
 
             if (
-                in_array($t,['offers','coupons'],true) &&
+                in_array($t, ['offers', 'coupons'], true) &&
                 $v['discount_type'] === 'percent' &&
                 $v['discount_value'] > 10000
             ) {
@@ -673,13 +704,13 @@ function crm_save(array $u, string $t, array $m, int $id): void
             // =============================================
 
             if ($t === 'coupons') {
-                $v['code']=strtoupper($v['code']);
-                if (!preg_match('/^[A-Z0-9_-]{1,64}$/D',$v['code'])) throw new DomainException('Invalid promo code');
-                $used=(int)one("SELECT COUNT(*) AS n FROM coupon_usage WHERE promotion_id=? AND status IN ('reserved','redeemed','used','applied','completed')",[$id])['n'];
+                $v['code'] = strtoupper($v['code']);
+                if (!preg_match('/^[A-Z0-9_-]{1,64}$/D', $v['code'])) throw new DomainException('Invalid promo code');
+                $used = (int)one("SELECT COUNT(*) AS n FROM coupon_usage WHERE promotion_id=? AND status IN ('reserved','redeemed','used','applied','completed')", [$id])['n'];
                 if ($v['usage_limit'] !== null && $v['usage_limit'] < $used) throw new DomainException('Stock cannot be below existing usage');
-                $target=field('coupon_course');
-                if ($target !== '' && (!ctype_digit($target) || !one('SELECT id FROM courses WHERE id=?',[$target]))) throw new DomainException('Invalid course');
-                if (!allowed((int)$u['id'],'courses.view')) throw new DomainException('Course view permission required to manage targets');
+                $target = field('coupon_course');
+                if ($target !== '' && (!ctype_digit($target) || !one('SELECT id FROM courses WHERE id=?', [$target]))) throw new DomainException('Invalid course');
+                if (!allowed((int)$u['id'], 'courses.view')) throw new DomainException('Course view permission required to manage targets');
             }
             $keys = array_keys($v);
 
@@ -742,16 +773,15 @@ function crm_save(array $u, string $t, array $m, int $id): void
             if ($t === 'coupons') {
                 // Preserve existing category/plan and multiple-course restrictions unless explicitly changed.
                 if (field('coupon_change_target') === '1') {
-                    run('DELETE FROM coupon_targets WHERE promotion_id=?',[$id]);
-                    if ($target !== '') run('INSERT INTO coupon_targets(promotion_id,course_id) VALUES(?,?)',[$id,$target]);
+                    run('DELETE FROM coupon_targets WHERE promotion_id=?', [$id]);
+                    if ($target !== '') run('INSERT INTO coupon_targets(promotion_id,course_id) VALUES(?,?)', [$id, $target]);
                 }
             }
             if ($t === 'events' && $eventCover !== null) {
                 // Replace only the cover association; preserve other gallery images.
                 run("DELETE FROM event_images WHERE event_id=? AND slot='cover'", [$id]);
-                run("INSERT INTO event_images(event_id,media_id,slot,sort_order) VALUES(?,?,'cover',0)", [$id,$eventCover]);
+                run("INSERT INTO event_images(event_id,media_id,slot,sort_order) VALUES(?,?,'cover',0)", [$id, $eventCover]);
             }
-
         }
 
 
@@ -814,39 +844,41 @@ function crm_save(array $u, string $t, array $m, int $id): void
 
 
 // Store validated images outside the public directory; never accept SVG or PHP.
-function rb06_crm_upload_image(array $u, ?string &$path): int {
+function rb06_crm_upload_image(array $u, ?string &$path): int
+{
     if (!allowed((int)$u['id'], 'media.create')) throw new DomainException('Media upload permission required');
     $file = $_FILES['rb06_image'];
-    if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] < 1 || $file['size'] > 5*1024*1024) throw new DomainException('Image upload failed. Maximum 5 MB.');
+    if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] < 1 || $file['size'] > 5 * 1024 * 1024) throw new DomainException('Image upload failed. Maximum 5 MB.');
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-    $extensions = ['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
+    $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
     $info = @getimagesize($file['tmp_name']);
     if (!isset($extensions[$mime]) || !$info || $info['mime'] !== $mime || $info[0] > 6000 || $info[1] > 6000) throw new DomainException('Use a valid JPG, PNG or WebP image, up to 6000 pixels.');
     $provider = one("SELECT id FROM storage_providers WHERE code='local' AND driver='local' AND enabled=1");
     if (!$provider) throw new DomainException('Local storage provider is disabled');
-    $dir = dirname(__DIR__).'/storage/public-images';
-    if (!is_dir($dir) && !mkdir($dir,0750,true) && !is_dir($dir)) throw new RuntimeException('Cannot create image directory');
-    $key = 'public-images/'.bin2hex(random_bytes(24)).'.'.$extensions[$mime];
-    $dest = dirname(__DIR__).'/storage/'.$key;
-    if (!move_uploaded_file($file['tmp_name'],$dest)) throw new RuntimeException('Cannot store image');
+    $dir = dirname(__DIR__) . '/storage/public-images';
+    if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) throw new RuntimeException('Cannot create image directory');
+    $key = 'public-images/' . bin2hex(random_bytes(24)) . '.' . $extensions[$mime];
+    $dest = dirname(__DIR__) . '/storage/' . $key;
+    if (!move_uploaded_file($file['tmp_name'], $dest)) throw new RuntimeException('Cannot store image');
     $path = $dest;
-    run('INSERT INTO media_library(provider_id,object_key,key_hash,mime,size_bytes,visibility,uploaded_by) VALUES(?,?,?,?,?,?,?)', [(int)$provider['id'],$key,hash('sha256',$key),$mime,filesize($dest),'public',(int)$u['id']]);
+    run('INSERT INTO media_library(provider_id,object_key,key_hash,mime,size_bytes,visibility,uploaded_by) VALUES(?,?,?,?,?,?,?)', [(int)$provider['id'], $key, hash('sha256', $key), $mime, filesize($dest), 'public', (int)$u['id']]);
     return (int)db()->insert_id;
 }
 
 // Store public promotional MP4 separately from protected course videos.
-function rb614_upload_video(array $u, ?string &$path): int {
-    if (!allowed((int)$u['id'],'media.create')) throw new DomainException('Media upload permission required');
-    $f=$_FILES['about_video'];
-    if ($f['error']!==UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name']) || $f['size']<1 || $f['size']>100*1024*1024 || (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name'])!=='video/mp4') throw new DomainException('Upload a valid MP4 up to 100 MB');
-    $provider=one("SELECT id FROM storage_providers WHERE code='local' AND driver='local' AND enabled=1");
+function rb614_upload_video(array $u, ?string &$path): int
+{
+    if (!allowed((int)$u['id'], 'media.create')) throw new DomainException('Media upload permission required');
+    $f = $_FILES['about_video'];
+    if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name']) || $f['size'] < 1 || $f['size'] > 100 * 1024 * 1024 || (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) !== 'video/mp4') throw new DomainException('Upload a valid MP4 up to 100 MB');
+    $provider = one("SELECT id FROM storage_providers WHERE code='local' AND driver='local' AND enabled=1");
     if (!$provider) throw new DomainException('Local storage disabled');
-    $dir=dirname(__DIR__).'/storage/about-videos';
-    if (!is_dir($dir) && !mkdir($dir,0750,true) && !is_dir($dir)) throw new RuntimeException('Cannot create video directory');
-    $key='about-videos/'.bin2hex(random_bytes(24)).'.mp4';
-    $dest=dirname(__DIR__).'/storage/'.$key;
-    if (!move_uploaded_file($f['tmp_name'],$dest)) throw new RuntimeException('Cannot store video');
-    $path=$dest;
-    run('INSERT INTO media_library(provider_id,object_key,key_hash,mime,size_bytes,visibility,uploaded_by) VALUES(?,?,?,?,?,?,?)',[(int)$provider['id'],$key,hash('sha256',$key),'video/mp4',filesize($dest),'public',(int)$u['id']]);
+    $dir = dirname(__DIR__) . '/storage/about-videos';
+    if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) throw new RuntimeException('Cannot create video directory');
+    $key = 'about-videos/' . bin2hex(random_bytes(24)) . '.mp4';
+    $dest = dirname(__DIR__) . '/storage/' . $key;
+    if (!move_uploaded_file($f['tmp_name'], $dest)) throw new RuntimeException('Cannot store video');
+    $path = $dest;
+    run('INSERT INTO media_library(provider_id,object_key,key_hash,mime,size_bytes,visibility,uploaded_by) VALUES(?,?,?,?,?,?,?)', [(int)$provider['id'], $key, hash('sha256', $key), 'video/mp4', filesize($dest), 'public', (int)$u['id']]);
     return (int)db()->insert_id;
 }
