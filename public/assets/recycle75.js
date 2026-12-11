@@ -1,0 +1,1 @@
+document.addEventListener('submit',e=>{const f=e.target;if(!f.matches('.rb75-delete'))return;f.elements.confirmation.value='';if(!confirm('Continue with deletion?')||prompt('Type DELETE to confirm')!=='DELETE'){e.preventDefault();return;}f.elements.confirmation.value='DELETE';});

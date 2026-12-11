@@ -10,7 +10,10 @@ $modules = array_filter(crm_modules(), fn($m) => allowed((int)$u['id'], $m[0] . 
 if (allowed((int)$u['id'], 'enrollments.view')) $modules['enrollments'] = ['enrollments', []];
 $t = is_string($_GET['module'] ?? null) ? $_GET['module'] : 'dashboard';
 $dashboard = $t === 'dashboard';
-if (!$dashboard && !isset($modules[$t])) {
+$learningD2 = in_array($t, ['learning_resources','instructor_notes'], true);
+if ($learningD2) { require __DIR__.'/includes/learning-d2-controller.php'; }
+
+if (!$dashboard && !$learningD2 && !isset($modules[$t])) {
     http_response_code(403);
     exit('No module access');
 }
@@ -32,7 +35,7 @@ if ($inbox && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e) { http_response_code(500); echo json_encode(['ok'=>false]); }
     exit;
 }
-if (!$dashboard && !$enrollment) {
+if (!$dashboard && !$enrollment && !$learningD2) {
     if (!isset($modules[$t])) {
         http_response_code(403);
         exit('No module access');
@@ -97,7 +100,7 @@ function rb04_page_link(string $module, int $page): string
 {
     return '?' . http_build_query(['module' => $module, 'page' => $page, 'q' => $GLOBALS['q'] ?? '', 'status' => $GLOBALS['status'] ?? '']);
 }
-$edit = !$dashboard && !$enrollment && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.create'));
+$edit = !$dashboard && !$enrollment && !$learningD2 && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.create'));
 ?>
 <!doctype html>
 <html lang="en">
@@ -117,7 +120,7 @@ $edit = !$dashboard && !$enrollment && allowed((int)$u['id'], $m[0] . ($id ? '.u
 <script src="/assets/crm-inbox.js" defer></script>
 <link rel="stylesheet" href="/assets/crm74.css">
 <script src="/assets/crm74.js" defer></script>
-</head>
+<script src="assets/recycle75.js" defer></script><link rel="stylesheet" href="/assets/learning-d2.css?v=2"></head>
 
 <body class="rb04">
     <header><button class="rb04-menu" id="rb04-menu" type="button" aria-controls="rb04-nav" aria-expanded="false" aria-label="Toggle navigation"><svg viewBox="0 0 24 24">
@@ -142,14 +145,15 @@ $edit = !$dashboard && !$enrollment && allowed((int)$u['id'], $m[0] . ($id ? '.u
     </header>
     <div class="rb04-layout"><button class="rb04-overlay" type="button" aria-label="Close navigation" hidden></button>
         <nav id="rb04-nav" aria-label="CRM modules">
-            <div class="rb04-nav-title">WORKSPACE</div><a href="?module=dashboard" class="<?= $dashboard ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24">
+            <div class="rb04-nav-title">WORKSPACE</div><?php if(allowed((int)$u['id'],'recycle_bin.view')): ?><a href="recycle-bin.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Recycle Bin</a><?php endif; ?><a href="?module=dashboard" class="<?= $dashboard ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24">
                     <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
                 </svg><span>Dashboard</span></a><?php if (allowed((int)$u['id'], 'videos.view')): ?><a href="videos.php" class="<?= !empty($rb5page) ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24">
                         <rect x="3" y="5" width="18" height="14" rx="3" />
                         <path d="m10 9 5 3-5 3z" />
-                    </svg><span>Video Manager</span></a><?php endif; ?><?php $lastGroup = '';
+                    </svg><span>Video Manager</span></a><?php endif; ?><?php $lastGroup = ''; $d2NavShown = false;
                                                                         foreach ($modules as $key => $mod): $group = in_array($key, ['categories', 'subcategories', 'courses', 'course_modules', 'course_lectures', 'enrollments'], true) ? 'Learning' : (in_array($key, ['event_categories', 'events', 'offers', 'coupons'], true) ? 'Marketing' : 'Website & settings');
                                                                             if ($group !== $lastGroup): if ($lastGroup !== '') echo '</details>';
+                                                                                if (!$d2NavShown && $group !== 'Learning') { require __DIR__.'/includes/learning-d2-nav.php'; $d2NavShown = true; }
                                                                                 $lastGroup = $group; ?><details class="rb04-nav-group" open>
                     <summary class="rb04-group"><?= h($group) ?></summary><?php endif; ?><a class="<?= $key === $t ? 'rb04-active' : '' ?>" <?= $key === $t ? 'aria-current="page"' : '' ?> href="?module=<?= h($key) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><?php if ($group === 'Learning'): ?>
                             <path d="M4 5h16v14H4zM8 9h8M8 13h5" /><?php elseif ($group === 'Marketing'): ?>
@@ -157,11 +161,11 @@ $edit = !$dashboard && !$enrollment && allowed((int)$u['id'], $m[0] . ($id ? '.u
                             <rect x="4" y="4" width="16" height="16" rx="3" />
                             <path d="M4 9h16M9 9v11" /><?php endif ?>
                     </svg><span><?= h(($key === 'coupons' ? 'Promo Codes' : ucwords(str_replace('_', ' ', $key)))) ?></span><?php if ($key === 'contact_messages'): ?><small class="rb615-count" id="rb615-nav-count" <?= $unread ? '' : 'hidden' ?>><?= $unread ?></small><?php endif ?></a><?php endforeach;
-                                                                                        if ($lastGroup !== '') echo '</details>'; ?>
+                                                                                        if ($lastGroup !== '') echo '</details>'; if (!$d2NavShown) require __DIR__.'/includes/learning-d2-nav.php'; ?>
         </nav>
         <main><?php if (!empty($_SESSION['rb04_saved'])): unset($_SESSION['rb04_saved']); ?><div class="rb04-toast" role="status">Saved successfully.</div><?php endif ?>
             <div class="rb04-kicker">MANAGEMENT / WORKSPACE</div>
-            <?php if ($dashboard): ?><h1>Dashboard</h1>
+            <?php if ($learningD2): require __DIR__.'/includes/learning-d2-content.php'; elseif ($dashboard): ?><h1>Dashboard</h1>
                 <div class="rb04-stats"><?php foreach (['Courses' => ['courses.view', 'SELECT COUNT(*) AS n FROM courses'], 'Published courses' => ['courses.view', "SELECT COUNT(*) AS n FROM courses WHERE status='published'"], 'Categories' => ['categories.view', 'SELECT COUNT(*) AS n FROM categories'], 'Orders' => ['orders.view', 'SELECT COUNT(*) AS n FROM orders'], 'Enrollments' => ['enrollments.view', 'SELECT COUNT(*) AS n FROM enrollments']] as $label => $stat): if (!allowed((int)$u['id'], $stat[0])) continue; ?><article><span><?= h($label) ?></span><strong><?= (int)one($stat[1])['n'] ?></strong></article><?php endforeach ?></div>
                 <p>Choose a module from the sidebar to manage records.</p><?php elseif ($enrollment): require __DIR__ . '/includes/crm-enrollments.php'; elseif ($inbox): require __DIR__ . "/includes/crm-inbox.php"; else: ?>
                 <h1><?= h(($t === 'coupons' ? 'Promo Codes' : ucwords(str_replace('_', ' ', $t)))) ?></h1><?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif ?><?php if ($edit): ?><form method="post" enctype="multipart/form-data" class="rb04-form" id="rb04-editor" data-error-field="<?= h($GLOBALS['rb74_field'] ?? '') ?>" data-error-message="<?= h($error) ?>">
@@ -175,7 +179,7 @@ $base = is_string($type) ? ltrim($type, '?') : '';
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ? 'Slot ' . $opt
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     : ($opt === '0'
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         ? 'Inactive / No'
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        : ($opt === '1' ? 'Active / Yes' : $opt))
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        : ($opt === '1' ? 'Active / Yes' : ($opt === 'published' ? 'Active (Published)' : ucfirst($opt))))
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             ) ?></option><?php endforeach ?></select><?php elseif (str_starts_with($base, 'ref:')): $ref = substr($base, 4);
                                                                                                                                                                                                                                                                                                                                                                                                                                                 $labels = ['categories' => 'name', 'subcategories' => 'name', 'courses' => 'title', 'course_modules' => 'title', 'event_categories' => 'name', 'navigation_menus' => 'name', 'media_library' => 'object_key'];
                                                                                                                                                                                                                                                                                                                                                                                                                                                 $col = $labels[$ref];
@@ -225,7 +229,7 @@ $base = is_string($type) ? ltrim($type, '?') : '';
                                     <?php if ($t==='website_banners'): ?><td><?php foreach (['starts_at','ends_at'] as $dk): ?><div><?= empty($r[$dk])?'—':h((new DateTimeImmutable($r[$dk],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('d M Y H:i')) ?></div><?php endforeach ?></td><?php endif ?>
                                     <td><a class="rb04-action" href="?module=<?= h($t) ?>&amp;id=<?= (int)$r['id'] ?>#rb04-editor"><svg viewBox="0 0 24 24">
                                                 <path d="m4 16 12-12 4 4L8 20H4z" />
-                                            </svg>Open</a><?php if (allowed((int)$u['id'], $m[0] . '.delete')): ?><form method="post" action="?module=<?= h($t) ?>&amp;id=<?= (int)$r['id'] ?>" class="rb04-delete"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><button name="action" value="delete">Remove / archive</button></form><?php endif ?></td>
+                                            </svg>Open</a><?php if (allowed((int)$u['id'], $m[0] . '.update') && in_array('archived', $m[1]['status'] ?? [], true) && ($r['status'] ?? '') !== 'archived'): ?><form method="post" action="?module=<?= h($t) ?>&amp;id=<?= (int)$r['id'] ?>" class="rb04-delete"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><button name="action" value="archive">Archive</button></form><?php endif; ?><?php if (allowed((int)$u['id'], $m[0] . '.delete') && isset(rb75_modules()[$t])): ?><form method="post" action="?module=<?= h($t) ?>&amp;id=<?= (int)$r['id'] ?>" class="rb75-delete"><input type="hidden" name="confirmation" value=""><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><button name="action" value="delete">Delete</button></form><?php endif; ?></td>
                                 </tr><?php endwhile ?></tbody>
                     </table>
                 </div>

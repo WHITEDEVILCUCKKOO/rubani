@@ -1,0 +1,7 @@
+<?php
+// Shared published-part filter for player and dashboard.
+function rb77b_parts(int $uid,int $cid): array {
+ return run("SELECT lv.id,lv.lecture_id,lv.video_id,lv.part_no,l.title lecture,m.title module,v.duration_ms,COALESCE(p.position_ms,0) position_ms,COALESCE(p.watched_ms,0) watched_ms,p.completed_at,p.updated_at FROM lecture_videos lv JOIN video_files v ON v.id=lv.video_id JOIN course_lectures l ON l.id=lv.lecture_id JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id LEFT JOIN video_part_progress p ON p.part_id=lv.id AND p.user_id=? WHERE m.course_id=? AND c.status='published' AND m.status='published' AND l.status='published' AND lv.published_at<=UTC_TIMESTAMP() AND lv.retired_at IS NULL AND v.status='ready' AND v.lifecycle_active=1 AND v.lifecycle_archived=0 ORDER BY m.sort_order,m.id,l.sort_order,l.id,lv.part_no,lv.id",[$uid,$cid])->get_result()->fetch_all(MYSQLI_ASSOC);
+}
+function rb77b_percent(array $parts): int {if(!$parts)return 0; $sum=0; foreach($parts as $p){$sum += $p['completed_at']!==null ? 1 : min(0.99,(int)$p['watched_ms']/max(1,(int)$p['duration_ms']));} return (int)floor(100*$sum/count($parts));}
+function rb77b_access(int $uid,int $cid): bool {return (bool)one("SELECT c.id FROM courses c JOIN enrollments e ON e.course_id=c.id WHERE c.id=? AND c.status='published' AND e.user_id=? AND e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()) LIMIT 1",[$cid,$uid]);}

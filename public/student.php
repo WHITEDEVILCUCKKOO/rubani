@@ -77,8 +77,14 @@ $avatarPath = rb723_path($profile['avatar_key'] ?? '');
 $hasAvatar = $avatarPath && is_file($avatarPath);
 $name = $profile['full_name'] ?? $u['username'];
 $courses = run("SELECT c.id,c.title,c.thumbnail_id,c.slug,c.status, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()) THEN 1 ELSE 0 END) AS active, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND e.ends_at IS NULL THEN 1 ELSE 0 END) AS lifetime, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() THEN e.ends_at END) AS expiry, MAX(p.completed_at) AS completed FROM enrollments e JOIN courses c ON c.id=e.course_id LEFT JOIN course_progress p ON p.course_id=c.id AND p.user_id=e.user_id WHERE e.user_id=? GROUP BY c.id,c.title,c.thumbnail_id,c.slug,c.status ORDER BY c.title", [$uid])->get_result()->fetch_all(MYSQLI_ASSOC);
+require_once dirname(__DIR__).'/functions/progress77.php';
+foreach($courses as &$row){$parts=rb77b_parts($uid,(int)$row['id']);$row['percent']=rb77b_percent($parts);$row['completed']=$row['percent']===100;$row['started']=count(array_filter($parts,fn($p)=>$p['updated_at']!==null))>0;}unset($row);
 $orders = run('SELECT order_no,total_minor,currency,status,created_at FROM orders WHERE user_id=? ORDER BY id DESC LIMIT 20', [$uid])->get_result()->fetch_all(MYSQLI_ASSOC);
-$active = count(array_filter($courses, fn($c) => $c['active']));
+require_once dirname(__DIR__) . '/functions/student-dashboard.php';
+$recommend = rb76d_recommend($uid);
+$activity = rb76d_activity($uid);
+$active = count(array_filter($courses, fn($c) => $c['active'] && $c['status']==='published'));
+$expired = count(array_filter($courses, fn($c) => !$c['active'] && !$c['lifetime'] && $c['expiry'] && strtotime($c['expiry'].' UTC')<=time()));
 $completed = count(array_filter($courses, fn($c) => $c['completed']));
 function rb72_date($v)
 {
@@ -96,6 +102,13 @@ function rb72_date($v)
     <script src="/assets/student72.js" defer></script>
     <script src="/assets/student724.js" defer></script>
     <link rel="stylesheet" href="/assets/student74.css">
+<link rel="stylesheet" href="/assets/student76.css?v=761">
+<script src="/assets/student76.js" defer></script>
+<link rel="stylesheet" href="/assets/learn77.css">
+<link rel="stylesheet" href="/assets/learning77.css">
+<script src="/assets/hls.min.js" defer></script>
+<script src="/assets/learn77.js" defer></script>
+<script src="/assets/player77c.js" defer></script>
 </head>
 
 <body class="rb72">
@@ -109,7 +122,7 @@ function rb72_date($v)
                     <rect x="14" y="14" width="7" height="7" rx="1" />
                 </svg><span>Dashboard</span></a><a href="#courses" data-rb72-tab="courses"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 7v14M3 4c4-1 7 0 9 3 2-3 5-4 9-3v15c-4-1-7 0-9 2-2-2-5-3-9-2z" />
-                </svg><span>My Courses</span></a><a href="#orders" data-rb72-tab="orders"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                </svg><span>My Courses</span></a><a href="/student.php#learning" data-rb72-tab="learning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></svg><span>Learning Studio</span></a><a href="#orders" data-rb72-tab="orders"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="5" width="18" height="14" rx="3" />
                     <path d="M3 10h18M7 15h4" />
                 </svg><span>Order History</span></a><a href="#profile" data-rb72-tab="profile"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -145,11 +158,16 @@ function rb72_date($v)
                 <h1>Welcome, <?= h($name) ?>!</h1>
                 <p>Build your skills, one lesson at a time.</p><a href="/courses.php">Explore courses →</a>
             </section>
-            <div class="rb72-stats"><?php foreach (['Enrolled courses' => count($courses), 'Active courses' => $active, 'Completed courses' => $completed] as $label => $value): ?><article><small><?= h($label) ?></small><strong><?= $value ?></strong></article><?php endforeach; ?></div>
-            <div class="rb72-panel rb72-next">
-                <h2>Your learning space</h2>
-                <p>Find your enrolled courses, review orders and manage your profile.</p><a href="#courses">View my courses →</a>
-            </div>
+            <div class="rb72-stats"><?php foreach (['Enrolled courses' => count($courses), 'Active courses' => $active, 'Completed courses' => $completed, 'Expired courses' => $expired] as $label => $value): ?><article><small><?= h($label) ?></small><strong><?= $value ?></strong></article><?php endforeach; ?></div>
+<div class="rb76-layout"><div class="rb76-stack">
+<section class="rb72-panel"><div class="rb76-head"><h2>Continue Learning</h2><a class="rb76-btn" href="#courses">View all courses →</a></div><div class="rb76-learning-grid">
+<?php $learning=array_filter($courses,fn($c)=>$c['active'] && $c['status']==='published'); foreach(array_slice($learning,0,4) as $c): $days=$c['expiry']?max(0,(int)ceil((strtotime($c['expiry'].' UTC')-time())/86400)):0; ?>
+<article class="rb76-learning-card"><?php if($c['thumbnail_id']):?><img class="rb76-thumb" src="/public-image.php?id=<?=(int)$c['thumbnail_id']?>" alt=""><?php else:?><div class="rb76-thumb">My Rubani</div><?php endif;?><h3><?=h($c['title'])?></h3><p class="rb76-valid"><?= $c['lifetime']?'Lifetime access':$days.' days remaining'?></p><p><?= $c['lifetime']?'No expiry':'Valid until '.h(rb72_date($c['expiry']))?></p><progress class="rb77b-progress" max="100" value="<?=(int)$c['percent']?>"></progress><small><?= (int)$c['percent']?>% completed</small><a class="rb76-btn" href="/student.php?course=<?=(int)$c['id']?>#learning"><?= (int)$c['percent']>=100 ? 'Watch Again' : ($c['started'] ? 'Continue Learning' : 'Start Learning') ?></a></article>
+<?php endforeach; if(!$learning):?><p>No active courses. <a href="/courses.php">Explore courses →</a></p><?php endif;?></div></section>
+<section class="rb72-panel"><div class="rb76-head"><h2>Recommended for you</h2><a href="/courses.php">Explore all →</a></div>
+<?php if($recommend): $promo=$recommend[0];?><div class="rb76-promo"><small>DISCOVER YOUR NEXT COURSE</small><h3><?=h($promo['title'])?></h3><p><?=h($promo['category'])?> · <?= $promo['price_minor']==0?'Free':h($promo['currency'].' '.number_format($promo['price_minor']/100,2))?></p><a class="rb76-btn" href="/course-details.php?slug=<?=rawurlencode($promo['slug'])?>">Explore course →</a></div><?php endif;?>
+<div class="rb76-rec"><?php foreach($recommend as $r):?><article><?php if($r['image_id']):?><img class="rb76-thumb" loading="lazy" src="/public-image.php?id=<?=(int)$r['image_id']?>" alt=""><?php else:?><div class="rb76-thumb">▶</div><?php endif;?><small><?=h($r['category'])?> · <?= $r['related_sub']||$r['related']?'Related to your learning':'Discover'?></small><h3><?=h($r['title'])?></h3><p><?= $r['price_minor']==0?'Free':h($r['currency'].' '.number_format($r['price_minor']/100,2))?></p><a class="rb76-btn" href="/course-details.php?slug=<?=rawurlencode($r['slug'])?>">View course →</a></article><?php endforeach;?></div><?php if(!$recommend):?><p>No new courses available right now.</p><?php endif;?></section></div>
+<section class="rb72-panel rb76-calendar" data-days="<?=h(json_encode(array_keys($activity['days'])))?>" data-today="<?=$activity['today']->format('Y-m-d')?>"><h2>Login activity</h2><p>Successful sign-ins · IST</p><div class="rb76-cal-controls"><button type="button" data-prev aria-label="Previous month">‹</button><strong data-month></strong><button type="button" data-next aria-label="Next month">›</button></div><div class="rb76-cal"></div><p data-count></p><small> Purple: logged in · Normal: no recorded login</small><div class="rb76-metrics"><?php foreach(['Total login days'=>$activity['total'],'Current streak'=>$activity['current'],'Longest streak'=>$activity['longest']] as $label=>$value):?><div><small><?=h($label)?></small><strong><?=$value?></strong></div><?php endforeach;?></div><p>Last login: <?=h(rb72_date($u['last_login_at']??null))?></p></section></div>
         </div>
         <section id="courses" data-rb72-panel>
             <?php if (!$courses): ?><div class="rb72-panel">
@@ -166,12 +184,19 @@ function rb72_date($v)
                                 <h3><?= h($c['title']) ?></h3>
                                 <p><?= $available && $c['lifetime'] ? 'Lifetime access' : ($available ? $days . ' days remaining' : 'Access unavailable') ?></p>
                                 <p>Expiry: <?= $c['lifetime'] ? 'Lifetime' : h(rb72_date($c['expiry'])) ?></p>
-                                <p><?= $c['completed'] ? 'Completed' : 'Completion not recorded' ?></p>
-                                <div class="rb74-progress" role="progressbar" aria-label="Course completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $c['completed'] ? 100 : 0 ?>"><span class="<?= $c['completed'] ? 'rb74-complete' : '' ?>"></span></div>
-                                <?php if ($available): ?><a class="rb74-action" href="/course-details.php?slug=<?= rawurlencode($c['slug']) ?>">View course details</a><small>Learning player coming in the next update.</small><?php else: ?><span class="rb74-disabled">Access unavailable</span><?php endif ?>
+                                <p><?= (int)$c['percent'] ?>% completed</p>
+                                <progress class="rb77b-progress" max="100" value="<?=(int)$c['percent']?>"></progress>
+                                <?php if ($available): ?><a class="rb74-action" href="/student.php?course=<?= (int)$c['id'] ?>#learning"><?= (int)$c['percent']>=100 ? 'Watch Again' : ($c['started'] ? 'Continue Learning' : 'Start Learning') ?></a><?php else: ?><span class="rb74-disabled">Access unavailable</span><?php endif ?>
                             </div>
                         </article><?php endforeach ?>
                 </div><?php endif ?>
+        </section>
+        <section id="learning" data-rb72-panel class="rb77" hidden>
+        <?php if(isset($_GET['course'])): require __DIR__.'/includes/learning77.php'; else: ?>
+        <a class="rb77-backlink" href="/student.php#courses">← My Courses</a><h2>Choose your course</h2><p>Pick up where you left off.</p><div class="rb74-grid">
+        <?php foreach($courses as $course): if(!$course['active'] || $course['status']!=='published') continue; ?>
+        <article class="rb74-course"><?php if($course['thumbnail_id']):?><img class="rb74-cover" src="/public-image.php?id=<?=(int)$course['thumbnail_id']?>" alt=""><?php endif;?><div class="rb74-content"><h3><?=h($course['title'])?></h3><progress class="rb77b-progress" max="100" value="<?=(int)$course['percent']?>"></progress><p><?=(int)$course['percent']?>% completed</p><a class="rb74-action" href="/student.php?course=<?=(int)$course['id']?>#learning"><?= (int)$course['percent']>=100 ? 'Watch Again' : 'Continue Learning' ?></a></div></article>
+        <?php endforeach; ?></div><?php endif; ?>
         </section>
         <section id="orders" data-rb72-panel>
             <div class="rb72-panel rb72-scroll"><?php if (!$orders): ?><p>No orders yet.</p><?php else: ?><table>

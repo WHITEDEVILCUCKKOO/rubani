@@ -10,7 +10,7 @@ function rb3_id(string $key): int { $v=filter_var(field($key),FILTER_VALIDATE_IN
 function rb3_log(int $actor,string $event,int $target,string $type): void {run('INSERT INTO activity_logs(actor_id,event,target_type,target_id,ip,details) VALUES(?,?,?,?,?,?)',[$actor,$event,$type,$target,ip(),rb_log_details()]);}
 function rb3_target(int $id): array {
     $u=one('SELECT id,status FROM users WHERE id=? FOR UPDATE',[$id]);
-    if(!$u || has_role($id,'owner')) throw new DomainException('Owner accounts are protected.'); return $u;
+    if(!$u || has_role($id,'owner') || one("SELECT id FROM crm_recycle_bin WHERE module_name IN ('users','users_retired') AND record_id=?",[$id])) throw new DomainException('Owner accounts are protected.'); return $u;
 }
 function rb3_revoke(int $id): void {run('UPDATE users SET auth_version=auth_version+1 WHERE id=?',[$id]);run('UPDATE user_sessions SET revoked_at=UTC_TIMESTAMP() WHERE user_id=? AND revoked_at IS NULL',[$id]);}
 function rb3_action(int $actor): void {
@@ -29,6 +29,14 @@ function rb3_action(int $actor): void {
             $r=one('SELECT id FROM roles WHERE code=?',[$role]);if(!$r) throw new DomainException('Role missing.');
             run("INSERT INTO users(username,email,password_hash,status) VALUES(?,?,?,'active')",[$username,$email,password_new(field('password'))]);$id=(int)db()->insert_id;
             run('INSERT INTO user_profiles(user_id,full_name) VALUES(?,?)',[$id,$name]);run('INSERT INTO user_roles(user_id,role_id,assigned_by) VALUES(?,?,?)',[$id,$r['id'],$actor]);break;
+        case 'recycle_account':
+            $id=rb3_id('user');$u=rb3_target($id);
+            if(field('confirmation')!=='DELETE') throw new DomainException('Type DELETE to confirm.');
+            run("INSERT INTO crm_recycle_bin(module_name,record_id,snapshot,deleted_by,expires_at) VALUES('users',?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 DAY))",[$id,json_encode(['status'=>$u['status']],JSON_THROW_ON_ERROR),$actor]);
+            run("UPDATE users SET status='archived' WHERE id=?",[$id]);rb3_revoke($id);break;
+        case 'restore_archive':
+            $id=rb3_id('user');$u=rb3_target($id);if($u['status']!=='archived') throw new DomainException('Not archived.');
+            run("UPDATE users SET status='blocked' WHERE id=?",[$id]);rb3_revoke($id);break;
         case 'archive':
             $id=rb3_id('user');rb3_target($id);run("UPDATE users SET status='archived' WHERE id=?",[$id]);rb3_revoke($id);break;
         case 'create_role':
@@ -43,11 +51,11 @@ function rb3_action(int $actor): void {
             foreach(array_unique($ids) as $p){if(!is_string($p)||!ctype_digit($p)||!one("SELECT id FROM permissions WHERE id=? AND code NOT LIKE 'owner.%'",[$p])) throw new DomainException('Invalid permission.');run('INSERT INTO role_permissions(role_id,permission_id) VALUES(?,?)',[$id,$p]);}
             break;
         case 'assign_role': case 'remove_role':
-            $id=rb3_id('user');rb3_target($id);$rid=rb3_id('role');$r=one('SELECT code FROM roles WHERE id=? FOR UPDATE',[$rid]);if(!$r||$r['code']==='owner') throw new DomainException('Owner role cannot be assigned or removed here.');
+            $id=rb3_id('user');rb3_target($id);if(!privileged($id)) throw new DomainException('Student role management is disabled.');$rid=rb3_id('role');$r=one('SELECT code FROM roles WHERE id=? FOR UPDATE',[$rid]);if(!$r||$r['code']==='owner') throw new DomainException('Owner role cannot be assigned or removed here.');
             if($action==='assign_role') run('INSERT INTO user_roles(user_id,role_id,assigned_by) VALUES(?,?,?) ON DUPLICATE KEY UPDATE assigned_by=VALUES(assigned_by)',[$id,$rid,$actor]);
             else run('DELETE FROM user_roles WHERE user_id=? AND role_id=?',[$id,$rid]);rb3_revoke($id);break;
         case 'override':
-            $id=rb3_id('user');rb3_target($id);$p=rb3_id('permission');$effect=field('effect');
+            $id=rb3_id('user');rb3_target($id);if(!privileged($id)) throw new DomainException('Student permission overrides are disabled.');$p=rb3_id('permission');$effect=field('effect');
             if(!one("SELECT id FROM permissions WHERE id=? AND code NOT LIKE 'owner.%'",[$p])||!in_array($effect,['allow','deny','inherit'],true)) throw new DomainException('Invalid override.');
             if($effect==='inherit') run('DELETE FROM user_permissions WHERE user_id=? AND permission_id=?',[$id,$p]);else run('INSERT INTO user_permissions(user_id,permission_id,effect) VALUES(?,?,?) ON DUPLICATE KEY UPDATE effect=VALUES(effect)',[$id,$p,$effect]);rb3_revoke($id);break;
         case 'block': case 'unblock': case 'revoke_sessions':

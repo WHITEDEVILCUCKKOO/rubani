@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/recycle.php';
 
 // =========================================================
 // CRM MODULES
@@ -7,7 +8,7 @@
 
 function crm_modules(): array
 {
-    $s = ['draft', 'published', 'archived'];
+    $s = ['draft', 'published', 'inactive', 'archived'];
     $b = ['0', '1'];
 
     $m = [
@@ -376,7 +377,7 @@ function crm_save(array $u, string $t, array $m, int $id): void
 
     $action = field('action');
 
-    if (!in_array($action, ['save', 'delete'], true)) {
+    if (!in_array($action, ['save', 'delete', 'archive'], true)) {
         throw new DomainException('Invalid action');
     }
 
@@ -449,42 +450,14 @@ function crm_save(array $u, string $t, array $m, int $id): void
         // DELETE OR ARCHIVE RECORD
         // =================================================
 
-        if ($action === 'delete') {
-
-            if (!$id) {
-                throw new DomainException('Missing ID');
-            }
-
-            // Important learning and marketing records
-            // are archived instead of permanently deleted.
-
-            if ($t === 'coupons') {
-                if (one('SELECT id FROM coupon_usage WHERE promotion_id=? LIMIT 1', [$id])) {
-                    run('UPDATE coupons SET active=0,show_website=0 WHERE id=?', [$id]);
-                } else {
-                    run('DELETE FROM coupon_targets WHERE promotion_id=?', [$id]);
-                    run('DELETE FROM coupons WHERE id=?', [$id]);
-                }
-            } elseif (in_array($t, [
-                'courses',
-                'course_modules',
-                'course_lectures',
-                'offers',
-                'events'
-            ], true)) {
-
-                run(
-                    "UPDATE `$t`
-                     SET status='archived'
-                     WHERE id=?",
-                    [$id]
-                );
+        if ($action === 'delete' || $action === 'archive') {
+            if (!$id || !$old) throw new DomainException('Missing record');
+            if ($action === 'delete') {
+                rb75_move((int)$u['id'], $t, $id, $old);
             } else {
-
-                run(
-                    "DELETE FROM `$t` WHERE id=?",
-                    [$id]
-                );
+                if (!in_array('archived', $m[1]['status'] ?? [], true)) throw new DomainException('Archive unavailable for this module');
+                run("UPDATE `$t` SET status='archived' WHERE id=?", [$id]);
+                rb75_log((int)$u['id'], 'crm_archive', $t, $id);
             }
         } else {
 
