@@ -102,8 +102,11 @@ $q = is_string($_GET['q'] ?? null) ? substr(trim($_GET['q']), 0, 150) : '';
 $status = is_string($_GET['status'] ?? null) ? $_GET['status'] : '';
 $states = ['uploaded', 'processing', 'ready', 'failed'];
 $lifecycle = is_string($_GET['lifecycle'] ?? null) ? $_GET['lifecycle'] : 'all';
-if ($status === 'archived') { $lifecycle = 'archived'; $status = ''; }
-if (!in_array($lifecycle, ['all','active','inactive','archived'], true)) $lifecycle = 'all';
+if ($status === 'archived') {
+    $lifecycle = 'archived';
+    $status = '';
+}
+if (!in_array($lifecycle, ['all', 'active', 'inactive', 'archived'], true)) $lifecycle = 'all';
 $where = ["NOT EXISTS(SELECT 1 FROM crm_recycle_bin rb WHERE rb.record_id=v.id AND rb.module_name IN ('video_files','videos_retired'))"];
 $args = [];
 if ($lifecycle === 'archived') $where[] = "(v.status='archived' OR v.lifecycle_archived=1)";
@@ -152,12 +155,14 @@ function rb5pageurl(int $n): string
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= h($siteName) ?> – Video Manager</title>
     <link rel="stylesheet" href="assets/crm.css">
+    <link rel="stylesheet" href="assets/quality-e2.css">
     <script src="assets/crm.js" defer></script>
     <link rel="stylesheet" href="assets/video.css">
     <script src="assets/video.js" defer></script>
     <link rel="stylesheet" href="assets/video-57.css">
     <script src="assets/video-57.js" defer></script>
     <script src="assets/recycle75.js" defer></script>
+    <script src="assets/quality-e2.js" defer></script>
 </head>
 
 <body class="rb04">
@@ -217,7 +222,7 @@ function rb5pageurl(int $n): string
                 </form><?php endif; ?>
             <h2 class="rb04-record-title">Videos (<?= $total ?>)</h2>
             <div class="rb5-actions" aria-label="Video lifecycle filters">
-                <?php foreach (['all'=>'All Videos','active'=>'Active','inactive'=>'Inactive','archived'=>'Archived'] as $key=>$label): ?>
+                <?php foreach (['all' => 'All Videos', 'active' => 'Active', 'inactive' => 'Inactive', 'archived' => 'Archived'] as $key => $label): ?>
                     <a class="rb5-action" href="videos.php?lifecycle=<?= h($key) ?>" <?= $lifecycle === $key ? 'aria-current="page"' : '' ?>><?= h($label) ?><?= $lifecycle === $key ? ' ✓' : '' ?></a>
                 <?php endforeach; ?>
                 <?php if (allowed($uid, 'recycle_bin.view')): ?><a class="rb5-action" href="recycle-bin.php">Recycle Bin</a><?php endif; ?>
@@ -250,12 +255,13 @@ function rb5pageurl(int $n): string
                                 <td><?= number_format($r['size_bytes'] / 1048576, 1) ?> MB</td>
                                 <td>
                                     <div class="rb5-actions"><small><?= ($r['lifecycle_archived'] || $r['status'] === 'archived') ? 'Archived' : ($r['lifecycle_active'] ? 'Active' : 'Inactive') ?></small><?php foreach (['activate' => 'Activate', 'deactivate' => 'Deactivate', 'archive' => 'Archive', 'restore_archive' => 'Restore archive', 'delete' => 'Delete'] as $act => $label): if (!allowed($uid, $act === 'delete' ? 'videos.delete' : 'videos.update') || in_array($r['status'], ['uploaded', 'processing'], true)) continue;
-                                                                                                                                                                        if ($act === 'restore_archive' && !$r['lifecycle_archived']) continue;
-                                                                                                                                                                        if (in_array($act, ['archive', 'activate', 'deactivate'], true) && ($r['status'] === 'archived' || $r['lifecycle_archived'])) continue;
-                                                                                                                                                                        if ($act === 'activate' && ($r['status'] !== 'ready' || $r['lifecycle_active'])) continue;
-                                                                                                                                                                        if ($act === 'deactivate' && !$r['lifecycle_active']) continue; ?><form method="post" class="<?= $act === 'delete' ? 'rb75-delete' : '' ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="<?= h($act) ?>"><input type="hidden" name="video" value="<?= (int)$r['id'] ?>"><input type="hidden" name="confirmation" value=""><button class="rb5-action"><?= h($label) ?></button></form><?php endforeach; ?><?php if (allowed($uid, 'videos.download') && in_array($r['status'], ['uploaded', 'processing', 'ready', 'failed'], true)): ?><a class="rb5-action" href="video-download.php?video=<?= (int)$r['id'] ?>">Download original</a><?php endif; ?><?php if ($r['status'] === 'ready'): ?><a class="rb5-action" href="video-preview.php?video=<?= (int)$r['id'] ?>" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true">
+                                                                                                                                                                                                                if ($act === 'restore_archive' && !$r['lifecycle_archived']) continue;
+                                                                                                                                                                                                                if (in_array($act, ['archive', 'activate', 'deactivate'], true) && ($r['status'] === 'archived' || $r['lifecycle_archived'])) continue;
+                                                                                                                                                                                                                if ($act === 'activate' && ($r['status'] !== 'ready' || $r['lifecycle_active'])) continue;
+                                                                                                                                                                                                                if ($act === 'deactivate' && !$r['lifecycle_active']) continue; ?><form method="post" class="<?= $act === 'delete' ? 'rb75-delete' : '' ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="<?= h($act) ?>"><input type="hidden" name="video" value="<?= (int)$r['id'] ?>"><input type="hidden" name="confirmation" value=""><button class="rb5-action"><?= h($label) ?></button></form><?php endforeach; ?><?php if (allowed($uid, 'videos.download') && in_array($r['status'], ['uploaded', 'processing', 'ready', 'failed'], true)): ?><a class="rb5-action" href="video-download.php?video=<?= (int)$r['id'] ?>">Download original</a><?php endif; ?><?php if ($r['status'] === 'ready'): ?><a class="rb5-action" href="video-preview.php?video=<?= (int)$r['id'] ?>" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true">
                                                     <path d="m8 5 12 7-12 7z" />
                                                 </svg>Preview video</a>
+                                                <?php require __DIR__.'/includes/quality-e2.php'; ?>
                                             <details class="rb57-advanced">
                                                 <summary>Advanced options</summary><a class="rb5-action" href="video-stream.php?video=<?= (int)$r['id'] ?>&amp;download=1">HLS playlist</a><button type="button" class="rb5-copy" data-url="video-stream.php?video=<?= (int)$r['id'] ?>">Copy URL</button>
                                             </details><?php if ($r['is_active']): ?><strong class="rb5-active"><?= $r['lifecycle_active'] && !$r['lifecycle_archived'] ? 'Published / Active' : 'Published / Hidden' ?></strong><?php elseif ($r['lifecycle_active'] && !$r['lifecycle_archived'] && allowed($uid, 'videos.publish')): ?><form method="post" class="rb5-publish"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="video" value="<?= $r['id'] ?>"><button>Publish as active version</button></form><?php endif; ?><?php else: ?><?php foreach (['Preview video', 'HLS playlist', 'Copy URL', 'Publish'] as $disabledAction): ?><button type="button" class="rb5-action" disabled title="Available after processing" style="opacity:.5;cursor:not-allowed"><?= h($disabledAction) ?></button><?php endforeach; ?><?php endif; ?>

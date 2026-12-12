@@ -56,7 +56,7 @@ function rb77url($cid, $p)
             <h2><?= h($p['lecture']) ?></h2>
             <p><?= h($p['module']) ?> · Part <?= (int)$p['part_no'] ?></p>
             <p id="rb77-message" role="status"></p>
-            <nav><?php if ($index > 0): ?><a href="<?= h(rb77url($cid, $parts[$index - 1])) ?>">← Previous</a><?php endif; ?><?php if (isset($parts[$index + 1])): ?><a id="rb77-next" href="<?= h(rb77url($cid, $parts[$index + 1])) ?>">Next →</a><?php endif; ?><button type="button" id="rb77-replay" hidden>Replay Video</button></nav><?php else: ?><p>No published videos are available yet.</p><?php endif; ?>
+            <nav><?php if ($index > 0): ?><a href="<?= h(rb77url($cid, $parts[$index - 1])) ?>">← Previous</a><?php endif; ?><?php if (isset($parts[$index + 1])): ?><a id="rb77-next" href="<?= h(rb77url($cid, $parts[$index + 1])) ?>">Next →</a><?php endif; ?><button type="button" id="rb77-replay" hidden>Replay Video</button></nav><?php else: ?><p>No published videos are available yet.</p><?php endif; ?><?php require __DIR__ . '/notes-d3.php'; ?>
     </section>
     <aside class="rb77-panel rb77-content">
         <h2>Course content</h2>

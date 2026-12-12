@@ -46,8 +46,9 @@ function rb3_action(int $actor): void {
         case 'role_grants':
             $id=rb3_id('role');$type='role';$r=one('SELECT * FROM roles WHERE id=? FOR UPDATE',[$id]);
             if(!$r||$r['is_protected']||in_array($r['code'],['owner','student'],true)) throw new DomainException('Protected role.');
+            if(field('rb79_complete')!=='1') throw new DomainException('Incomplete permission form. Reload and try again.');
             $ids=$_POST['permissions']??[];if(!is_array($ids)||count($ids)>500) throw new DomainException('Invalid permissions.');
-            run('DELETE FROM role_permissions WHERE role_id=?',[$id]);
+            run("DELETE rp FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id WHERE rp.role_id=? AND p.code NOT LIKE 'owner.%'",[$id]);
             foreach(array_unique($ids) as $p){if(!is_string($p)||!ctype_digit($p)||!one("SELECT id FROM permissions WHERE id=? AND code NOT LIKE 'owner.%'",[$p])) throw new DomainException('Invalid permission.');run('INSERT INTO role_permissions(role_id,permission_id) VALUES(?,?)',[$id,$p]);}
             break;
         case 'assign_role': case 'remove_role':

@@ -23,25 +23,43 @@ if (!$v || !$access || !preg_match('~^([a-f0-9]{32})/original$~D', $v['object_ke
     http_response_code(403);
     exit;
 }
+// Resolve only registered renditions, never arbitrary client-supplied paths.
+$quality = $_GET['quality'] ?? '';
+if (!is_string($quality) || ($quality !== '' && !preg_match('/^[0-9]{1,5}p$/D', $quality))) { http_response_code(404); exit; }
+$base = '/video-stream.php?video='.$id.($admin ? '' : '&token='.rawurlencode($token));
+$root = rb5root().'/'.$m[1];
+$levels = [];
+foreach (run("SELECT quality,playlist_key,width,height,bitrate FROM video_qualities WHERE video_id=? ORDER BY height", [$id])->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+    $q = $r['quality'];
+    if (!preg_match('/^[0-9]{1,5}p$/D', $q)) continue;
+    $pattern = '~^'.preg_quote($m[1], '~').'/q-[a-f0-9]{16}/'.preg_quote($q,'~').'/index\.m3u8$~D';
+    if (!preg_match($pattern, $r['playlist_key'])) continue;
+    $dir = dirname(rb5root().'/'.$r['playlist_key']);
+    if (!is_file($dir.'/index.m3u8') || (int)$r['width']<1 || (int)$r['height']<1 || (int)$r['bitrate']<1) continue;
+    $levels[$q] = ['dir'=>$dir,'width'=>(int)$r['width'],'height'=>(int)$r['height'],'bitrate'=>(int)$r['bitrate']];
+}
+if ($quality !== '' && !isset($levels[$quality])) { http_response_code(404); exit; }
+$download = ($_GET['download'] ?? '') === '1';
+if ($download && (!$admin || !allowed((int)$u['id'], 'videos.download'))) { http_response_code(403); exit; }
 session_write_close();
-$path = rb5root() . '/' . $m[1] . '/' . $file;
-if (!is_file($path)) {
-    http_response_code(404);
+if ($file === 'index.m3u8' && $quality === '' && !$download && $levels) {
+    header('Content-Type: application/vnd.apple.mpegurl');
+    echo "#EXTM3U\n#EXT-X-VERSION:3\n";
+    foreach ($levels as $q=>$r) {
+        echo '#EXT-X-STREAM-INF:BANDWIDTH='.$r['bitrate'].',RESOLUTION='.$r['width'].'x'.$r['height']."\n";
+        echo $base.'&quality='.rawurlencode($q).'&file=index.m3u8'."\n";
+    }
     exit;
 }
+$path = ($quality === '' ? $root : $levels[$quality]['dir']).'/'.$file;
+if (!is_file($path)) { http_response_code(404); exit; }
 if ($file === 'index.m3u8') {
-    if (($_GET['download'] ?? '') === '1') {
-        if (!privileged((int)$u['id']) || !allowed((int)$u['id'], 'videos.download')) {
-            http_response_code(403);
-            exit;
-        }
-        header('Content-Disposition: attachment; filename=video-' . $id . '.m3u8');
-    }
-    header('Cache-Control: private, no-store');
+    if ($download) header('Content-Disposition: attachment; filename=video-'.$id.'.m3u8');
     header('Content-Type: application/vnd.apple.mpegurl');
-    echo preg_replace_callback('/^seg[0-9]{6}\.ts(?=\r?$)/m', fn($x) => rtrim(env('APP_URL', 'http://rubani.local'), '/') . '/video-stream.php?video=' . $id . '&file=' . $x[0] . ($admin ? '' : '&token=' . rawurlencode($token)), file_get_contents($path));
+    $prefix = $base.($quality === '' ? '' : '&quality='.rawurlencode($quality));
+    echo preg_replace_callback('/^seg[0-9]{6}\.ts(?=\r?$)/m', fn($x)=>$prefix.'&file='.$x[0], file_get_contents($path));
 } else {
     header('Content-Type: video/mp2t');
-    header('Content-Length: ' . filesize($path));
+    header('Content-Length: '.filesize($path));
     readfile($path);
 }

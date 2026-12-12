@@ -1,0 +1,6 @@
+<?php
+$prefix=$t==='course_reviews'?'learning_reviews':'learning_settings';$uid=(int)$u['id'];if(!allowed($uid,$prefix.'.view')){http_response_code(403);exit('Access denied');}
+if($_SERVER['REQUEST_METHOD']==='POST'){post_guard();if(!allowed($uid,$prefix.'.update')){http_response_code(403);exit('Access denied');}
+if($t==='course_reviews'){$status=field('status');if(!in_array($status,['approved','hidden','pending'],true)){http_response_code(422);exit('Invalid status');}run('UPDATE reviews SET status=? WHERE id=?',[$status,(int)field('id')]);}
+else{$cid=filter_var(field('course'),FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);$n=filter_var(field('minimum'),FILTER_VALIDATE_INT,['options'=>['min_range'=>0,'max_range'=>100]]);if($cid===false||($cid&&!one('SELECT id FROM courses WHERE id=?',[$cid]))){http_response_code(422);exit('Invalid course');}if($cid&&field('action')==='reset'){run('DELETE FROM learning_review_settings WHERE course_id=?',[$cid]);}else{if($n===false){http_response_code(422);exit('Invalid percentage');}run('INSERT INTO learning_review_settings(course_id,minimum_percent) VALUES(?,?) ON DUPLICATE KEY UPDATE minimum_percent=VALUES(minimum_percent)',[$cid,$n]);}}
+audit('learning_review_admin_update',$uid);header('Location: /crm.php?module='.$t,true,303);exit;}

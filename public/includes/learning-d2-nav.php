@@ -1,5 +1,5 @@
-<?php if (allowed((int)$u['id'],'learning_resources.view') || allowed((int)$u['id'],'instructor_notes.view')): ?>
+<?php if (allowed((int)$u['id'],'learning_resources.view') || allowed((int)$u['id'],'instructor_notes.view') || allowed((int)$u['id'],'learning_reviews.view') || allowed((int)$u['id'],'learning_settings.view')): ?>
 <details class="rb04-nav-group" open><summary class="rb04-group">Learning Management</summary>
 <?php foreach(['resource'=>['learning_resources','Course Resources'],'note'=>['instructor_notes','Instructor Notes']] as $k=>$item): if(!allowed((int)$u['id'],$item[0].'.view')) continue; ?>
 <a class="<?= $t===$item[0]?'rb04-active':'' ?>" href="/crm.php?module=<?= h($item[0]) ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span><?= h($item[1]) ?></span></a>
-<?php endforeach; ?></details><?php endif; ?>
+<?php endforeach; ?><?php foreach(['course_reviews'=>['learning_reviews.view','Course Reviews'],'learning_settings'=>['learning_settings.view','Learning Settings']] as $key=>$entry): if(!allowed((int)$u['id'],$entry[0]))continue; ?><a class="<?=$t===$key?'rb04-active':''?>" href="/crm.php?module=<?=$key?>"><span><?=h($entry[1])?></span></a><?php endforeach;?></details><?php endif; ?>

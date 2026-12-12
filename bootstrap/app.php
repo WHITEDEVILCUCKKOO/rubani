@@ -12,6 +12,7 @@ require dirname(__DIR__) . '/functions/db.php';
 require dirname(__DIR__) . '/functions/security.php';
 require dirname(__DIR__) . '/functions/auth.php';
 require dirname(__DIR__) . '/functions/otp.php';
+require_once dirname(__DIR__) . '/functions/permissions.php';
 
 if (PHP_SAPI !== 'cli') {
     if (env('APP_ENV') === 'production' && !str_starts_with(env('APP_URL'), 'https://')) throw new RuntimeException('HTTPS required');
@@ -28,5 +29,13 @@ if (PHP_SAPI !== 'cli') {
     if (one('SELECT id FROM blocked_ips WHERE ip=? AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP())', [ip()])) {
         http_response_code(403);
         exit('Access denied');
+    }
+}
+
+// Sync on authenticated Owner console visits, not on public requests.
+if (PHP_SAPI !== 'cli' && basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'owner.php') {
+    $rb79User = current_user();
+    if ($rb79User && has_role((int)$rb79User['id'], 'owner')) {
+        try { rb79_sync(); } catch (Throwable $e) { error_log('Permission sync: '.$e->getMessage()); }
     }
 }

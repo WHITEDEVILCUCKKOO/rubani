@@ -38,7 +38,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $msg = $_SESSION['rb3_flash'] ?? '';
 unset($_SESSION['rb3_flash']);
 $roles = rb3_rows('SELECT * FROM roles ORDER BY name');
-$permissions = rb3_rows("SELECT id,code FROM permissions WHERE code NOT LIKE 'owner.%' ORDER BY code");
+$permissions = rb3_rows("SELECT id,code,created_at FROM permissions WHERE code NOT LIKE 'owner.%' ORDER BY code");
+// Recent registrations are informational; no automatic grants are made.
+$rb79Recent = array_filter($permissions, static fn($p) => strtotime($p['created_at'].' UTC') >= time()-7*86400);
+$rb79Groups = [];
+foreach ($permissions as $p) { $rb79Groups[explode('.', $p['code'], 2)[0]][] = $p; }
 $q = is_string($_GET['q'] ?? null) ? substr($_GET['q'], 0, 100) : '';
 $page = max(1, min(100000, (int)($_GET['page'] ?? 1)));
 $offset = ($page - 1) * 25;
@@ -191,6 +195,8 @@ function rb3_roles(array $roles): void
     <link rel="stylesheet" href="/assets/owner-accounts.css">
     <link rel="stylesheet" href="/assets/owner75b.css">
     <script src="/assets/recycle75.js" defer></script>
+    <link rel="stylesheet" href="/assets/owner79.css">
+    <script src="/assets/owner79.js" defer></script>
 </head>
 
 <body class="rb3 <?= ($profile['theme'] ?? 'day') === 'night' ? 'rb3-night' : '' ?>">
@@ -211,7 +217,7 @@ function rb3_roles(array $roles): void
 
             <section id="overview">
 
-                <h2>System Overview</h2>
+                <h2>System Overview</h2><p><a href="owner.php?tab=roles">Permissions registered in last 7 days: <?= count($rb79Recent) ?></a></p>
 
                 <?php
                                                 $rb75Cards = [
@@ -324,14 +330,26 @@ function rb3_roles(array $roles): void
                         </details><?php endforeach; ?></div>
                 <nav><?php if ($page > 1): ?><a href="?tab=<?= h($rb3Tab) ?>&amp;q=<?= h(rawurlencode($q)) ?>&amp;page=<?= $page - 1 ?>#users">Previous</a><?php endif; ?> <?php if (count($users) === 20): ?><a href="?tab=<?= h($rb3Tab) ?>&amp;q=<?= h(rawurlencode($q)) ?>&amp;page=<?= $page + 1 ?>#users">Next</a><?php endif; ?></nav>
             </section><?php endif; ?>
-        <?php if ($rb3Tab === 'roles'): ?><section id="roles">
-                <h2>Roles and permissions</h2>
-                <form method="post"><?php rb3_hidden('create_role'); ?><input name="code" placeholder="role_code" required><input name="name" placeholder="Display name" required><button>Create role</button></form><?php foreach ($roles as $r): ?><details>
-                        <summary><?= h($r['name']) ?><?= $r['is_protected'] ? ' · Protected' : '' ?></summary><?php if (!$r['is_protected'] && !in_array($r['code'], ['owner', 'student'], true)): $grants = array_map('intval', array_column(rb3_rows('SELECT permission_id FROM role_permissions WHERE role_id=?', [$r['id']]), 'permission_id')); ?><form method="post"><?php rb3_hidden('role_grants'); ?><input type="hidden" name="role" value="<?= (int)$r['id'] ?>">
-                                <div class="rb3-perms"><?php foreach ($permissions as $p): ?><label><input type="checkbox" name="permissions[]" value="<?= (int)$p['id'] ?>" <?= in_array((int)$p['id'], $grants, true) ? 'checked' : '' ?>><?= h($p['code']) ?></label><?php endforeach; ?></div><button>Save grants</button>
-                            </form><?php else: ?><p>Protected role cannot be edited here.</p><?php endif; ?>
-                    </details><?php endforeach; ?>
-            </section><?php endif; ?>
+        <?php if ($rb3Tab === 'roles'): ?><section id="roles" class="rb79-roles">
+            <h2>Roles and permissions</h2>
+            <p><?= count($permissions) ?> available permissions · <?= count($rb79Recent) ?> registered in the last 7 days. New permissions are not automatically granted.</p>
+            <form method="post"><?php rb3_hidden('create_role'); ?><input name="code" placeholder="role_code" required><input name="name" placeholder="Display name" required><button>Create role</button></form>
+            <?php foreach ($roles as $r): ?>
+            <details class="rb79-role"><summary><?= h($r['name']) ?><?= $r['is_protected'] ? ' · Protected' : '' ?></summary>
+            <?php if (!$r['is_protected'] && !in_array($r['code'], ['owner','student'],true)):
+                $grants = array_map('intval',array_column(rb3_rows('SELECT permission_id FROM role_permissions WHERE role_id=?',[$r['id']]),'permission_id')); ?>
+                <form method="post" class="rb79-form"><?php rb3_hidden('role_grants'); ?>
+                <input type="hidden" name="role" value="<?= (int)$r['id'] ?>">
+                <div class="rb79-tools"><input type="search" class="rb79-search" placeholder="Search permissions" aria-label="Search permissions"><select class="rb79-filter" aria-label="Filter permissions"><option value="all">All</option><option value="assigned">Assigned</option><option value="unassigned">Unassigned</option><option value="recent">Recently registered</option></select><button type="button" data-rb79="all">Select visible</button><button type="button" data-rb79="none">Clear visible</button></div>
+                <p class="rb79-count" aria-live="polite"></p>
+                <?php foreach ($rb79Groups as $group=>$entries): ?>
+                <div class="rb79-group"><div class="rb79-heading"><strong><?= h(ucwords(str_replace('_',' ',$group))) ?></strong><button type="button" data-rb79="group">Toggle visible group</button></div>
+                <div class="rb79-grid"><?php foreach ($entries as $p): $recent=isset($rb79Recent[array_search($p,$permissions,true)]); ?>
+                <label class="rb79-item" data-code="<?= h($p['code']) ?>" data-recent="<?= $recent?'1':'0' ?>"><input type="checkbox" name="permissions[]" value="<?= (int)$p['id'] ?>" <?= in_array((int)$p['id'],$grants,true)?'checked':'' ?>> <span><?= h($p['code']) ?><?php if($recent): ?> <small>Recent</small><?php endif; ?></span></label>
+                <?php endforeach; ?></div></div><?php endforeach; ?>
+                <input type="hidden" name="rb79_complete" value="1"><button>Save grants</button></form>
+            <?php else: ?><p>Protected role cannot be edited here.</p><?php endif; ?></details><?php endforeach; ?>
+        </section><?php endif; ?>
         <?php if ($rb3Tab === 'logs'): ?><section id="logs">
                 <h2>Recent owner activity (50)</h2><?php rb3_log_table($logs); ?>
             </section><?php endif; ?><?php if ($rb3Tab === 'loginlogs'): ?><section id="loginlogs">

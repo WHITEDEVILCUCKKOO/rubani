@@ -106,6 +106,8 @@ function rb72_date($v)
 <script src="/assets/student76.js" defer></script>
 <link rel="stylesheet" href="/assets/learn77.css">
 <link rel="stylesheet" href="/assets/learning77.css">
+<link rel="stylesheet" href="/assets/notes-d3.css">
+<script src="/assets/notes-d3.js" defer></script>
 <script src="/assets/hls.min.js" defer></script>
 <script src="/assets/learn77.js" defer></script>
 <script src="/assets/player77c.js" defer></script>

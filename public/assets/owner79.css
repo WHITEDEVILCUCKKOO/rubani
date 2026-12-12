@@ -1,0 +1,17 @@
+.rb3 .rb79-role,.rb3 .rb79-group{border:1px solid #b9a7d477;border-radius:12px;padding:14px;margin:12px 0}.rb3 .rb79-role>summary{cursor:pointer;font-weight:600}.rb3 .rb79-tools,.rb3 .rb79-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.rb3 .rb79-heading{justify-content:space-between}.rb3 .rb79-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px}.rb3 .rb79-item{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;padding:9px;border:1px solid #b9a7d455;border-radius:7px}.rb3 .rb79-item input{width:auto;accent-color:#7833cf}.rb3 .rb79-item small{color:inherit;font-weight:600}.rb3 .rb79-roles [hidden]{display:none!important}.rb3 .rb79-tools input{flex:1;min-width:150px}.rb3 .rb79-count{font-weight:600}
+
+/* Isolate permission layout from the legacy flex form rules. */
+.rb3 #roles .rb79-form{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));align-items:start!important;justify-content:stretch;gap:16px;width:100%;min-width:0;box-sizing:border-box;margin:16px 0 0}
+.rb3 #roles .rb79-form>.rb79-tools,.rb3 #roles .rb79-form>.rb79-count{grid-column:1/-1;width:100%;box-sizing:border-box;margin:0}
+.rb3 #roles .rb79-form>.rb79-tools{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap}
+.rb3 #roles .rb79-tools>.rb79-search{flex:1 1 220px;width:auto;min-width:0}
+.rb3 #roles .rb79-tools>.rb79-filter{flex:0 1 190px;width:auto;min-width:0}
+.rb3 #roles .rb79-form button{flex:none;align-self:center;width:auto;height:auto;min-height:40px;white-space:normal;padding:10px 14px;line-height:1.35}
+.rb3 #roles .rb79-form>.rb79-group{margin:0;min-width:0;width:100%;box-sizing:border-box;align-self:stretch}
+.rb3 #roles .rb79-heading{margin:0 0 12px;align-items:center;gap:8px}
+.rb3 #roles .rb79-heading button{font-size:12px;min-height:34px;padding:7px 10px}
+.rb3 #roles .rb79-grid{grid-template-columns:minmax(0,1fr)}
+.rb3 #roles .rb79-item{min-width:0;margin:0;justify-content:flex-start}
+.rb3 #roles .rb79-item input[type=checkbox]{flex:0 0 auto;width:16px;height:16px;margin:0}
+.rb3 #roles .rb79-form>button{grid-column:1/-1;justify-self:end;align-self:start!important;min-width:150px;max-width:100%;height:auto!important;min-height:44px}
+@media(max-width:600px){.rb3 #roles .rb79-form{grid-template-columns:minmax(0,1fr);gap:12px}.rb3 #roles .rb79-tools>.rb79-search,.rb3 #roles .rb79-tools>.rb79-filter{flex:1 1 100%;width:100%}.rb3 #roles .rb79-form>button{justify-self:stretch;width:100%}}

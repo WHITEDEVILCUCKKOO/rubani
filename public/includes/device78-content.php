@@ -1,0 +1,19 @@
+<h1>Student Management</h1>
+<p>Search students and manage global or individual device limits.</p>
+<?php if($message): ?><p role="alert"><?=h($message)?></p><?php endif; ?>
+<?php if($selected && !$deviceStudent): ?><p role="alert">Student not found.</p><?php endif; ?>
+<?php $target=$deviceStudent ?: $g; $targetId=(int)($deviceStudent['id']??0); ?>
+<form method="post" action="<?=h($deviceLink(['student'=>$targetId]))?>" class="rb04-form">
+<h2><?= $targetId ? 'Device settings: '.h($deviceStudent['full_name'] ?: $deviceStudent['username']) : 'Global device settings' ?></h2>
+<input type="hidden" name="csrf" value="<?=h(csrf())?>"><input type="hidden" name="student" value="<?=$targetId?>">
+<label>Maximum devices<select name="limit" <?=$deviceEdit?'':'disabled'?>><?php foreach([1,2,3,5,0] as $n):?><option value="<?=$n?>" <?=((int)($target['login_limit']??$g['login_limit']??2)===$n)?'selected':''?>><?=$n?:'Unlimited'?></option><?php endforeach;?></select></label>
+<label>Overflow policy<select name="policy" <?=$deviceEdit?'':'disabled'?>><?php foreach($policies as $k=>$v):?><option value="<?=h($k)?>" <?=($target['overflow_action']??$g['overflow_action']??'block')===$k?'selected':''?>><?=h($v)?></option><?php endforeach;?></select></label>
+<p>One simultaneous stream: planned for Part 07.8C; not enforced yet.</p>
+<?php if($deviceEdit):?><button type="submit" name="device_action" value="save">Save settings</button><?php if($targetId && $deviceStudent['login_limit']!==null):?><button type="submit" name="device_action" value="reset">Use global settings</button><?php endif; endif; ?>
+<?php if($targetId):?><a href="<?=h($deviceLink())?>">Back to global settings</a><?php endif; ?>
+</form>
+<div class="rb04-record-bar"><h2>Students (<?=$deviceTotal?>)</h2></div>
+<form method="get" class="rb04-filter"><input type="hidden" name="module" value="device_settings"><input name="q" value="<?=h($deviceQ)?>" placeholder="Name, username, phone, email or ID" aria-label="Search students"><select name="status" aria-label="Account status"><option value="">All statuses</option><?php foreach(['active','pending','blocked','archived'] as $v):?><option value="<?=$v?>" <?=$deviceStatus===$v?'selected':''?>><?=ucfirst($v)?></option><?php endforeach;?></select><select name="scope" aria-label="Device settings type"><option value="">All device settings</option><option value="global" <?=$deviceScope==='global'?'selected':''?>>Global</option><option value="custom" <?=$deviceScope==='custom'?'selected':''?>>Custom</option></select><button>Filter</button><a href="?module=device_settings">Reset</a></form>
+<div class="rb04-table"><table><thead><tr><th>ID</th><th>Student</th><th>Email / Phone</th><th>Status</th><th>Device limit</th><th>Policy</th><th>Actions</th></tr></thead><tbody>
+<?php if(!$deviceTotal):?><tr><td colspan="7">No students found.</td></tr><?php endif; while($s=$deviceRows->fetch_assoc()): $n=(int)($s['login_limit']??$g['login_limit']??2); ?><tr><td><?=(int)$s['id']?></td><td><?=h($s['full_name']??$s['username'])?><br><small><?=h($s['username'])?></small></td><td><?=h($s['email']??'—')?><br><?=h($s['phone']??'—')?></td><td><?=h(ucfirst($s['status']))?></td><td><?=$n?:'Unlimited'?> · <?=$s['login_limit']===null?'Global':'Custom'?></td><td><?=h($policies[$s['overflow_action']??$g['overflow_action']??'block']??'Unknown')?></td><td><a class="rb04-action" href="<?=h($deviceLink(['student'=>(int)$s['id']]))?>">Manage</a></td></tr><?php endwhile; ?></tbody></table></div>
+<div class="rb04-pagination"><span>Page <?=$devicePage?> of <?=$devicePages?> · <?=$deviceTotal?> students</span><div class="rb04-pages"><?php if($devicePage>1):?><a href="<?=h($deviceLink(['page'=>$devicePage-1]))?>">Previous</a><?php endif; if($devicePage<$devicePages):?><a href="<?=h($deviceLink(['page'=>$devicePage+1]))?>">Next</a><?php endif;?></div></div>
