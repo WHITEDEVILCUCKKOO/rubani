@@ -9,6 +9,8 @@ if (!$u || !privileged((int)$u['id'])) {
 $modules = array_filter(crm_modules(), fn($m) => allowed((int)$u['id'], $m[0] . '.view'));
 if (allowed((int)$u['id'], 'enrollments.view')) $modules['enrollments'] = ['enrollments', []];
 $t = is_string($_GET['module'] ?? null) ? $_GET['module'] : 'dashboard';
+$rb80Recycle = $t === 'recycle_bin';
+if ($rb80Recycle) { $rb80Actor=(int)$u['id']; $rb80Owner=false; require __DIR__.'/includes/recycle80-controller.php'; }
 $dashboard = $t === 'dashboard';
 $learningD2 = in_array($t, ['learning_resources','instructor_notes','course_reviews','learning_settings'], true);
 $device78 = $t === 'device_settings';
@@ -22,7 +24,7 @@ if ($device78) require __DIR__.'/includes/device78-controller.php';
 $reviewD5=in_array($t,['course_reviews','learning_settings'],true);
 if ($reviewD5) { require __DIR__.'/includes/reviews-d5-controller.php'; } elseif ($learningD2) { require __DIR__.'/includes/learning-d2-controller.php'; }
 
-if (!$dashboard && !$learningD2 && !$device78 && !$rb79Students && !isset($modules[$t])) {
+if (!$dashboard && !$learningD2 && !$device78 && !$rb79Students && !$rb80Recycle && !isset($modules[$t])) {
     http_response_code(403);
     exit('No module access');
 }
@@ -44,7 +46,7 @@ if ($inbox && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Throwable $e) { http_response_code(500); echo json_encode(['ok'=>false]); }
     exit;
 }
-if (!$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb79Students) {
+if (!$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb79Students && !$rb80Recycle) {
     if (!isset($modules[$t])) {
         http_response_code(403);
         exit('No module access');
@@ -109,7 +111,7 @@ function rb04_page_link(string $module, int $page): string
 {
     return '?' . http_build_query(['module' => $module, 'page' => $page, 'q' => $GLOBALS['q'] ?? '', 'status' => $GLOBALS['status'] ?? '']);
 }
-$edit = !$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb79Students && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.create'));
+$edit = !$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb79Students && !$rb80Recycle && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.create'));
 ?>
 <!doctype html>
 <html lang="en">
@@ -129,7 +131,7 @@ $edit = !$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb79Stude
 <script src="/assets/crm-inbox.js" defer></script>
 <link rel="stylesheet" href="/assets/crm74.css">
 <script src="/assets/crm74.js" defer></script>
-<script src="assets/recycle75.js" defer></script><link rel="stylesheet" href="/assets/learning-d2.css?v=2"></head>
+<script src="assets/recycle75.js" defer></script><link rel="stylesheet" href="/assets/learning-d2.css?v=2"><link rel="stylesheet" href="assets/recycle80.css"></head>
 
 <body class="rb04">
     <header><button class="rb04-menu" id="rb04-menu" type="button" aria-controls="rb04-nav" aria-expanded="false" aria-label="Toggle navigation"><svg viewBox="0 0 24 24">
@@ -153,33 +155,10 @@ $edit = !$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb79Stude
         </div>
     </header>
     <div class="rb04-layout"><button class="rb04-overlay" type="button" aria-label="Close navigation" hidden></button>
-        <nav id="rb04-nav" aria-label="CRM modules">
-            <div class="rb04-nav-title">WORKSPACE</div><?php if(allowed((int)$u['id'],'recycle_bin.view')): ?><a href="recycle-bin.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Recycle Bin</a><?php endif; ?><a href="?module=dashboard" class="<?= $dashboard ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24">
-                    <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
-                </svg><span>Dashboard</span></a><?php if (allowed((int)$u['id'], 'videos.view')): ?><a href="videos.php" class="<?= !empty($rb5page) ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24">
-                        <rect x="3" y="5" width="18" height="14" rx="3" />
-                        <path d="m10 9 5 3-5 3z" />
-                    </svg><span>Video Manager</span></a><?php endif; ?><?php $lastGroup = ''; $d2NavShown = false;
-                                                                        foreach ($modules as $key => $mod): if ($key === 'enrollments') continue; $group = in_array($key, ['categories', 'subcategories', 'courses', 'course_modules', 'course_lectures', 'enrollments'], true) ? 'Learning' : (in_array($key, ['event_categories', 'events', 'offers', 'coupons'], true) ? 'Marketing' : 'Website & settings');
-                                                                            if ($group !== $lastGroup): if ($lastGroup !== '') echo '</details>';
-                                                                                if (!$d2NavShown && $group !== 'Learning') { require __DIR__.'/includes/learning-d2-nav.php'; $d2NavShown = true; }
-                                                                                $lastGroup = $group; ?><details class="rb04-nav-group" open>
-                    <summary class="rb04-group"><?= h($group) ?></summary><?php endif; ?><a class="<?= $key === $t ? 'rb04-active' : '' ?>" <?= $key === $t ? 'aria-current="page"' : '' ?> href="?module=<?= h($key) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><?php if ($group === 'Learning'): ?>
-                            <path d="M4 5h16v14H4zM8 9h8M8 13h5" /><?php elseif ($group === 'Marketing'): ?>
-                            <path d="M4 10v4h4l10 5V5L8 10zM8 14l2 6" /><?php else: ?>
-                            <rect x="4" y="4" width="16" height="16" rx="3" />
-                            <path d="M4 9h16M9 9v11" /><?php endif ?>
-                    </svg><span><?= h(($key === 'coupons' ? 'Promo Codes' : ucwords(str_replace('_', ' ', $key)))) ?></span><?php if ($key === 'contact_messages'): ?><small class="rb615-count" id="rb615-nav-count" <?= $unread ? '' : 'hidden' ?>><?= $unread ?></small><?php endif ?></a><?php endforeach;
-                                                                                        if ($lastGroup !== '') echo '</details>'; if (!$d2NavShown) require __DIR__.'/includes/learning-d2-nav.php'; ?>
-<?php if (allowed((int)$u['id'],'students.view') || allowed((int)$u['id'],'devices.view') || isset($modules['enrollments'])): ?>
-<details class="rb04-nav-group" open><summary class="rb04-group">Student Management</summary>
-<?php if (allowed((int)$u['id'],'devices.view')): ?><a href="?module=device_settings" class="<?= $device78 ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-8 9-8 9s-8-4-8-9V7zM8 12l3 3 5-5"/></svg><span>Device Settings</span></a><?php endif; ?>
-<?php if (allowed((int)$u['id'],'students.view')): ?><a href="?module=students" class="<?= $rb79Students ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3"/></svg><span>All Students</span></a><?php endif; ?>
-<?php if (isset($modules['enrollments'])): ?><a href="?module=enrollments" class="<?= $enrollment ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg><span>Enrollments</span></a><?php endif; ?></details><?php endif; ?>
-        </nav>
+        <?php require __DIR__.'/includes/crm-shared-nav.php'; ?>
         <main><?php if (!empty($_SESSION['rb04_saved'])): unset($_SESSION['rb04_saved']); ?><div class="rb04-toast" role="status">Saved successfully.</div><?php endif ?>
             <div class="rb04-kicker">MANAGEMENT / WORKSPACE</div>
-            <?php if ($rb79Students): require __DIR__.'/includes/students79.php'; elseif ($device78): require __DIR__.'/includes/device78-content.php'; elseif ($reviewD5): require __DIR__.'/includes/reviews-d5-content.php'; elseif ($learningD2): require __DIR__.'/includes/learning-d2-content.php'; elseif ($dashboard): ?><h1>Dashboard</h1>
+            <?php if ($rb80Recycle): require __DIR__.'/includes/recycle80-content.php'; elseif ($rb79Students): require __DIR__.'/includes/students79.php'; elseif ($device78): require __DIR__.'/includes/device78-content.php'; elseif ($reviewD5): require __DIR__.'/includes/reviews-d5-content.php'; elseif ($learningD2): require __DIR__.'/includes/learning-d2-content.php'; elseif ($dashboard): ?><h1>Dashboard</h1>
                 <div class="rb04-stats"><?php foreach (['Courses' => ['courses.view', 'SELECT COUNT(*) AS n FROM courses'], 'Published courses' => ['courses.view', "SELECT COUNT(*) AS n FROM courses WHERE status='published'"], 'Categories' => ['categories.view', 'SELECT COUNT(*) AS n FROM categories'], 'Orders' => ['orders.view', 'SELECT COUNT(*) AS n FROM orders'], 'Enrollments' => ['enrollments.view', 'SELECT COUNT(*) AS n FROM enrollments']] as $label => $stat): if (!allowed((int)$u['id'], $stat[0])) continue; ?><article><span><?= h($label) ?></span><strong><?= (int)one($stat[1])['n'] ?></strong></article><?php endforeach ?></div>
                 <p>Choose a module from the sidebar to manage records.</p><?php elseif ($enrollment): require __DIR__ . '/includes/crm-enrollments.php'; elseif ($inbox): require __DIR__ . "/includes/crm-inbox.php"; else: ?>
                 <h1><?= h(($t === 'coupons' ? 'Promo Codes' : ucwords(str_replace('_', ' ', $t)))) ?></h1><?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif ?><?php if ($edit): ?><form method="post" enctype="multipart/form-data" class="rb04-form" id="rb04-editor" data-error-field="<?= h($GLOBALS['rb74_field'] ?? '') ?>" data-error-message="<?= h($error) ?>">

@@ -96,6 +96,9 @@ $dashboard = false;
 $t = '';
 require dirname(__DIR__) . '/functions/crm.php';
 $modules = array_filter(crm_modules(), fn($m) => allowed($uid, $m[0] . '.view'));
+if (allowed($uid,'enrollments.view')) $modules['enrollments']=['enrollments',[]];
+$device78=$rb79Students=$enrollment=$rb80Recycle=false;
+$unread=isset($modules['contact_messages'])?(int)one("SELECT COUNT(*) AS n FROM contact_messages WHERE status='new'")['n']:0;
 $siteName = json_decode((string)(one("SELECT setting_value FROM website_settings WHERE setting_key=?", ['site_name'])['setting_value'] ?? 'null'), true);
 if (!is_string($siteName) || trim($siteName) === '') $siteName = 'My Rubani Project';
 $q = is_string($_GET['q'] ?? null) ? substr(trim($_GET['q']), 0, 150) : '';
@@ -187,24 +190,7 @@ function rb5pageurl(int $n): string
         </div>
     </header>
     <div class="rb04-layout"><button class="rb04-overlay" type="button" aria-label="Close navigation" hidden></button>
-        <nav id="rb04-nav" aria-label="CRM modules">
-            <div class="rb04-nav-title">WORKSPACE</div><a href="crm.php?module=dashboard" class="<?= $dashboard ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24">
-                    <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
-                </svg><span>Dashboard</span></a><?php if (allowed((int)$u['id'], 'videos.view')): ?><a href="videos.php" class="<?= !empty($rb5page) ? 'rb04-active' : '' ?>"><svg viewBox="0 0 24 24">
-                        <rect x="3" y="5" width="18" height="14" rx="3" />
-                        <path d="m10 9 5 3-5 3z" />
-                    </svg><span>Video Manager</span></a><?php endif; ?><?php $lastGroup = '';
-                                                                        foreach ($modules as $key => $mod): $group = in_array($key, ['categories', 'subcategories', 'courses', 'course_modules', 'course_lectures'], true) ? 'Learning' : (in_array($key, ['event_categories', 'events', 'offers'], true) ? 'Marketing' : 'Website & settings');
-                                                                            if ($group !== $lastGroup): if ($lastGroup !== '') echo '</details>';
-                                                                                $lastGroup = $group; ?><details class="rb04-nav-group" open>
-                    <summary class="rb04-group"><?= h($group) ?></summary><?php endif; ?><a class="<?= $key === $t ? 'rb04-active' : '' ?>" <?= $key === $t ? 'aria-current="page"' : '' ?> href="crm.php?module=<?= h($key) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><?php if ($group === 'Learning'): ?>
-                            <path d="M4 5h16v14H4zM8 9h8M8 13h5" /><?php elseif ($group === 'Marketing'): ?>
-                            <path d="M4 10v4h4l10 5V5L8 10zM8 14l2 6" /><?php else: ?>
-                            <rect x="4" y="4" width="16" height="16" rx="3" />
-                            <path d="M4 9h16M9 9v11" /><?php endif ?>
-                    </svg><span><?= h(ucwords(str_replace('_', ' ', $key))) ?></span></a><?php endforeach;
-                                                                                        if ($lastGroup !== '') echo '</details>'; ?>
-        </nav>
+        <?php require __DIR__.'/includes/crm-shared-nav.php'; ?>
         <main>
             <div class="rb04-kicker">LEARNING / MEDIA</div>
             <h1>Video Manager</h1>
@@ -225,7 +211,7 @@ function rb5pageurl(int $n): string
                 <?php foreach (['all' => 'All Videos', 'active' => 'Active', 'inactive' => 'Inactive', 'archived' => 'Archived'] as $key => $label): ?>
                     <a class="rb5-action" href="videos.php?lifecycle=<?= h($key) ?>" <?= $lifecycle === $key ? 'aria-current="page"' : '' ?>><?= h($label) ?><?= $lifecycle === $key ? ' ✓' : '' ?></a>
                 <?php endforeach; ?>
-                <?php if (allowed($uid, 'recycle_bin.view')): ?><a class="rb5-action" href="recycle-bin.php">Recycle Bin</a><?php endif; ?>
+                <?php if (allowed($uid, 'recycle_bin.view')): ?><a class="rb5-action" href="crm.php?module=recycle_bin">Recycle Bin</a><?php endif; ?>
             </div>
             <form method="get" class="rb04-form"><input type="hidden" name="lifecycle" value="<?= h($lifecycle) ?>"><label>Search<input name="q" value="<?= h($q) ?>" placeholder="Video or lecture"></label><?php foreach (['course' => ['courses', 'title'], 'module' => ['course_modules', 'title'], 'lecture' => ['course_lectures', 'title']] as $key => $spec): ?><label><?= h(ucfirst($key)) ?><select name="<?= $key ?>">
                             <option value="">All</option><?php foreach (run('SELECT id,title FROM ' . $spec[0] . ' ORDER BY title')->get_result() as $opt): ?><option value="<?= $opt['id'] ?>" <?= (int)($_GET[$key] ?? 0) == (int)$opt['id'] ? 'selected' : '' ?>><?= h($opt['title']) ?></option><?php endforeach; ?>

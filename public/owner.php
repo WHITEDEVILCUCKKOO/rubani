@@ -15,14 +15,10 @@ $rb3Tabs = [
 ];
 $rb3Tab = $_GET['tab'] ?? 'overview';
 if ($rb3Tab === 'users') $rb3Tab = 'students';
-if ($rb3Tab === 'recycle') {
-    rb3_owner();
-    header('Location: recycle-bin.php?from=owner');
-    exit;
-}
 if (!is_string($rb3Tab) || !isset($rb3Tabs[$rb3Tab])) $rb3Tab = 'overview';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($rb3Tab === 'recycle') { $rb80Actor=(int)$owner['id']; $rb80Owner=true; require_once dirname(__DIR__).'/functions/crm.php'; require __DIR__.'/includes/recycle80-controller.php'; }
+if ($rb3Tab !== 'recycle' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         rb3_action((int)$owner['id']);
         $_SESSION['rb3_flash'] = 'Saved successfully.';
@@ -197,7 +193,7 @@ function rb3_roles(array $roles): void
     <script src="/assets/recycle75.js" defer></script>
     <link rel="stylesheet" href="/assets/owner79.css">
     <script src="/assets/owner79.js" defer></script>
-</head>
+<link rel="stylesheet" href="assets/recycle80.css"></head>
 
 <body class="rb3 <?= ($profile['theme'] ?? 'day') === 'night' ? 'rb3-night' : '' ?>">
     <aside id="rb3-sidebar"><strong>RUBANI / OWNER</strong>
@@ -212,7 +208,7 @@ function rb3_roles(array $roles): void
             <h1><?= h($rb3Tabs[$rb3Tab]) ?></h1>
             <p>Signed in as <?= h($owner['username']) ?> · Protected access</p>
         </header>
-        <p role="status"><?= h($msg) ?></p><?php if ($rb3Tab === 'overview'): ?>
+        <p role="status"><?= h($msg) ?></p><?php if ($rb3Tab === 'recycle'): require __DIR__.'/includes/recycle80-content.php'; endif; ?><?php if ($rb3Tab === 'overview'): ?>
 
 
             <section id="overview">
@@ -223,8 +219,8 @@ function rb3_roles(array $roles): void
                                                 $rb75Cards = [
                                                     [
                                                         'title' => 'Recycle Bin',
-                                                        'count' => (int)one("SELECT COUNT(*) AS n FROM crm_recycle_bin WHERE module_name<>'users_retired'")['n'],
-                                                        'url'   => 'recycle-bin.php?from=owner',
+                                                        'count' => (int)one("SELECT COUNT(*) AS n FROM crm_recycle_bin WHERE module_name NOT IN ('users_retired','videos_retired')")['n'],
+                                                        'url'   => 'owner.php?tab=recycle',
                                                         'icon'  => '01'
                                                     ],
                                                     [

@@ -25,6 +25,20 @@ function rb75_action(int $uid,int $id,string $action): void {
  if(!$account || has_role($target,'owner') || $account['status']!=='archived') throw new DomainException('Protected or changed account.');
  if($action==='restore'){if(strtotime($r['expires_at'].' UTC')<=time()) throw new DomainException('Recovery period expired');$v=json_decode($r['snapshot'],true,512,JSON_THROW_ON_ERROR);$status=$v['status']??'';if(!in_array($status,['active','blocked','pending','archived'],true)) throw new DomainException('Invalid snapshot');run('UPDATE users SET status=?,auth_version=auth_version+1 WHERE id=?',[$status,$target]);}
  if($action==='purge') run("UPDATE crm_recycle_bin SET module_name='users_retired',snapshot='{}' WHERE id=?",[$id]);else run('DELETE FROM crm_recycle_bin WHERE id=?',[$id]);rb75_log($uid,'recycle_'.$action,'users',$target);db()->commit();return;
+ } if($t==='video_files'){
+ if(!privileged($uid)||!allowed($uid,$action==='restore'?'videos.update':'videos.delete')) throw new DomainException('Video permission required');
+ $target=(int)$r['record_id'];
+ $video=one('SELECT * FROM video_files WHERE id=? FOR UPDATE',[$target]);
+ if(!$video || (int)$video['lifecycle_active']!==0 || in_array($video['status'],['uploaded','processing'],true)) throw new DomainException('Video unavailable or changed');
+ if($action==='restore'){
+  if(strtotime($r['expires_at'].' UTC')<=time()) throw new DomainException('Recovery period expired');
+  $v=json_decode($r['snapshot'],true,512,JSON_THROW_ON_ERROR);
+  if(!in_array($v['active']??null,[0,1],true)) throw new DomainException('Invalid video snapshot');
+  $active=$video['status']==='ready' && !(int)$video['lifecycle_archived'] ? $v['active'] : 0;
+  run('UPDATE video_files SET lifecycle_active=? WHERE id=?',[$active,$target]);
+  run('DELETE FROM crm_recycle_bin WHERE id=?',[$id]);
+ } else {run("UPDATE crm_recycle_bin SET module_name='videos_retired',snapshot='{}' WHERE id=?",[$id]);}
+ rb75_log($uid,'recycle_'.$action,$t,$target);db()->commit();return;
  } if(!isset(rb75_modules()[$t])) throw new DomainException('Unsupported module');
  if($action==='restore'){ if(strtotime($r['expires_at'].' UTC')<=time()) throw new DomainException('Recovery period expired'); if(!allowed($uid,crm_modules()[$t][0].'.create')) throw new DomainException('Module create permission required'); $v=json_decode($r['snapshot'],true,512,JSON_THROW_ON_ERROR); $cols=array_keys($v); foreach($cols as $c) if(!preg_match('/^[a-zA-Z0-9_]+$/D',$c)) throw new DomainException('Invalid snapshot'); run("INSERT INTO `$t` (`".implode('`,`',$cols).'`) VALUES ('.implode(',',array_fill(0,count($cols),'?')).')',array_values($v)); }
  run('DELETE FROM crm_recycle_bin WHERE id=?',[$id]); rb75_log($uid,'recycle_'.$action,$t,(int)$r['record_id']); db()->commit(); }catch(Throwable $e){db()->rollback();throw $e;}
