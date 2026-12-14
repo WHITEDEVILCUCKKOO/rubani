@@ -1,0 +1,44 @@
+
+/* My Rubani: scoped student management presentation */
+.rb792b-management { --rb-purple:#7916d1; --rb-border:rgba(128,128,150,.25); min-width:0; }
+.rb792b-management * { box-sizing:border-box; }
+.rb792b-management .rb792b-panel { padding:26px; margin:18px 0 24px; border-radius:14px; overflow:visible; }
+.rb792b-management .rb792b-panel h2 { margin:0 0 16px; font-size:21px; }
+.rb792b-management .rb792b-summary { padding:16px; background:rgba(121,22,209,.08); border-radius:10px; font-weight:600; }
+.rb792b-management .rb792b-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:18px 0; }
+.rb792b-management .rb792b-details p { border:1px solid var(--rb-border); border-radius:10px; padding:18px; margin:0; overflow-wrap:anywhere; }
+.rb792b-management .rb792b-panel > a,
+.rb792b-management .rb792b-table a,
+.rb792b-management .rb792b-table button,
+.rb792b-management .rb792b-edit button,
+.rb792b-management .rb04-filter > a { display:inline-flex; align-items:center; justify-content:center; width:auto; min-height:38px; padding:9px 16px; border:1px solid var(--rb-border); border-radius:8px; font:inherit; font-size:13px; font-weight:500; text-decoration:none; cursor:pointer; transition:background .2s,color .2s; margin:3px; }
+.rb792b-management .rb792b-panel > a,
+.rb792b-management .rb04-filter > a { background:transparent; color:inherit; }
+.rb792b-management .rb792b-panel > a:hover,
+.rb792b-management .rb04-filter > a:hover { background:rgba(121,22,209,.1); }
+.rb792b-management .rb792b-table a[href*="view="] { background:#f1e8ff; color:#7020c7; border-color:#e2d0fa; }
+.rb792b-management .rb792b-table a[href*="edit="],
+.rb792b-management .rb792b-edit button { background:var(--rb-purple); color:white; border-color:var(--rb-purple); }
+.rb792b-management .rb792b-table a[href*="edit="]:hover,
+.rb792b-management .rb792b-edit button:hover { background:#6010ad; }
+.rb792b-management .rb792b-table button[value="block"],
+.rb792b-management .rb792b-table button[value="reset"],
+.rb792b-management .rb792b-table button[value="terminate"] { background:#fff1f2; color:#b91c1c; border-color:#fecaca; }
+.rb792b-management .rb792b-table button[value="block"]:hover,
+.rb792b-management .rb792b-table button[value="reset"]:hover,
+.rb792b-management .rb792b-table button[value="terminate"]:hover { background:#b91c1c; color:white; }
+.rb792b-management .rb792b-table button[value="activate"] { background:#ecfdf5; color:#15803d; border-color:#bbf7d0; }
+.rb792b-management .rb792b-table button[value="activate"]:hover { background:#15803d; color:white; }
+.rb792b-management .rb792b-table { overflow-x:auto; }
+.rb792b-management .rb792b-table td { padding:20px 16px; vertical-align:middle; line-height:1.7; }
+.rb792b-management .rb792b-action { display:inline-flex; align-items:center; flex-wrap:wrap; width:auto; padding:0; margin:0; border:0; background:transparent; box-shadow:none; gap:6px; }
+.rb792b-management .rb792b-action input:not([type="hidden"]) { width:125px; }
+.rb792b-management .rb792b-edit { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; padding:12px 0 20px; margin:0; border:0; background:transparent; box-shadow:none; }
+.rb792b-management .rb792b-edit label { display:flex; flex-direction:column; gap:8px; min-width:0; font-size:13px; }
+.rb792b-management .rb792b-edit input:not([type="hidden"]) { width:100%; min-height:44px; padding:12px; border-radius:8px; }
+.rb792b-management .rb792b-edit input[readonly] { opacity:.7; cursor:not-allowed; }
+.rb792b-management .rb792b-edit button { grid-column:1/-1; justify-self:start; }
+.rb792b-management :is(a,button,input,select):focus-visible { outline:2px solid var(--rb-purple); outline-offset:2px; }
+@media(max-width:1024px) { .rb792b-management .rb792b-table table { min-width:650px; } }
+@media(max-width:767px) { .rb792b-management .rb792b-panel { padding:16px; } .rb792b-management .rb792b-details,.rb792b-management .rb792b-edit { grid-template-columns:1fr; } .rb792b-management .rb792b-edit button { width:100%; } }
+@media(prefers-reduced-motion:reduce) { .rb792b-management * { transition:none; } }
