@@ -1,4 +1,5 @@
 <?php
+class RubaniDeviceChoice extends DomainException {}
 // Browser installation identifier; not a hardware fingerprint.
 function rb78_cookie(): string {
     $key=$_COOKIE['rubani_device']??'';
@@ -22,6 +23,7 @@ function rb78_register(int $uid): int {
     if(!$d || $d['revoked_at']!==null){
         $n=(int)one('SELECT COUNT(*) AS n FROM user_devices WHERE user_id=? AND revoked_at IS NULL',[$uid])['n'];
         if($max>0 && $n >= $max){
+            if($policy==='ask_remove') throw new RubaniDeviceChoice('Choose a registered device to remove.');
             if($policy!=='logout_oldest') throw new DomainException('Device limit reached. Contact support to remove a device.');
             while($n >= $max){
                 $old=one('SELECT id FROM user_devices WHERE user_id=? AND revoked_at IS NULL ORDER BY COALESCE(last_seen_at,created_at),id LIMIT 1 FOR UPDATE',[$uid]);

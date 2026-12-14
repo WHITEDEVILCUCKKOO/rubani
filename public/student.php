@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: /student-login', true, 303);
         exit;
     }
+    if (!allowed($uid, 'student.profile')) { http_response_code(403); exit('Profile access denied'); }
     if ($action !== 'save_profile') {
         try {
             rb723_account($action, $uid);
@@ -62,6 +63,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: /student.php#profile', true, 303);
     exit;
 }
+$rb79CanLearn = allowed($uid, 'student.learn');
+$rb79CanProfile = allowed($uid, 'student.profile');
+header('Cache-Control: private, no-store');
 $flash = $_SESSION['rb72_flash'] ?? null;
 unset($_SESSION['rb72_flash']);
 // Fetch latest account details of the authenticated student.
@@ -111,6 +115,7 @@ function rb72_date($v)
 <script src="/assets/hls.min.js" defer></script>
 <script src="/assets/learn77.js" defer></script>
 <script src="/assets/player77c.js" defer></script>
+    <link rel="stylesheet" href="/assets/student-devices783.css">
 </head>
 
 <body class="rb72">
@@ -130,7 +135,7 @@ function rb72_date($v)
                 </svg><span>Order History</span></a><a href="#profile" data-rb72-tab="profile"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="8" r="4" />
                     <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-                </svg><span>My Profile</span></a><a href="/courses.php"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                </svg><span>My Profile</span></a><?php if ($rb79CanProfile): ?><a href="#devices" data-rb72-tab="devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M10 17h4"/></svg><span>My Devices</span></a><?php endif; ?><a href="/courses.php"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="9" />
                     <path d="m16 8-2 6-6 2 2-6z" />
                 </svg><span>Explore Courses</span></a></nav>
@@ -163,7 +168,7 @@ function rb72_date($v)
             <div class="rb72-stats"><?php foreach (['Enrolled courses' => count($courses), 'Active courses' => $active, 'Completed courses' => $completed, 'Expired courses' => $expired] as $label => $value): ?><article><small><?= h($label) ?></small><strong><?= $value ?></strong></article><?php endforeach; ?></div>
 <div class="rb76-layout"><div class="rb76-stack">
 <section class="rb72-panel"><div class="rb76-head"><h2>Continue Learning</h2><a class="rb76-btn" href="#courses">View all courses →</a></div><div class="rb76-learning-grid">
-<?php $learning=array_filter($courses,fn($c)=>$c['active'] && $c['status']==='published'); foreach(array_slice($learning,0,4) as $c): $days=$c['expiry']?max(0,(int)ceil((strtotime($c['expiry'].' UTC')-time())/86400)):0; ?>
+<?php $learning=array_filter($courses,fn($c)=>$rb79CanLearn && $c['active'] && $c['status']==='published'); foreach(array_slice($learning,0,4) as $c): $days=$c['expiry']?max(0,(int)ceil((strtotime($c['expiry'].' UTC')-time())/86400)):0; ?>
 <article class="rb76-learning-card"><?php if($c['thumbnail_id']):?><img class="rb76-thumb" src="/public-image.php?id=<?=(int)$c['thumbnail_id']?>" alt=""><?php else:?><div class="rb76-thumb">My Rubani</div><?php endif;?><h3><?=h($c['title'])?></h3><p class="rb76-valid"><?= $c['lifetime']?'Lifetime access':$days.' days remaining'?></p><p><?= $c['lifetime']?'No expiry':'Valid until '.h(rb72_date($c['expiry']))?></p><progress class="rb77b-progress" max="100" value="<?=(int)$c['percent']?>"></progress><small><?= (int)$c['percent']?>% completed</small><a class="rb76-btn" href="/student.php?course=<?=(int)$c['id']?>#learning"><?= (int)$c['percent']>=100 ? 'Watch Again' : ($c['started'] ? 'Continue Learning' : 'Start Learning') ?></a></article>
 <?php endforeach; if(!$learning):?><p>No active courses. <a href="/courses.php">Explore courses →</a></p><?php endif;?></div></section>
 <section class="rb72-panel"><div class="rb76-head"><h2>Recommended for you</h2><a href="/courses.php">Explore all →</a></div>
@@ -177,7 +182,7 @@ function rb72_date($v)
                 </div><?php else: ?>
                 <div class="rb74-grid">
                     <?php foreach ($courses as $c):
-                            $available = (bool)$c['active'] && $c['status'] === 'published';
+                            $available = $rb79CanLearn && (bool)$c['active'] && $c['status'] === 'published';
                             $days = $c['expiry'] ? max(0, (int)ceil(((new DateTimeImmutable($c['expiry'], new DateTimeZone('UTC')))->getTimestamp() - time()) / 86400)) : 0;
                     ?>
                         <article class="rb74-course">
@@ -194,7 +199,7 @@ function rb72_date($v)
                 </div><?php endif ?>
         </section>
         <section id="learning" data-rb72-panel class="rb77" hidden>
-        <?php if(isset($_GET['course'])): require __DIR__.'/includes/learning77.php'; else: ?>
+        <?php if(!$rb79CanLearn): ?><p>Learning access is disabled. Contact support.</p><?php elseif(isset($_GET['course'])): require __DIR__.'/includes/learning77.php'; else: ?>
         <a class="rb77-backlink" href="/student.php#courses">← My Courses</a><h2>Choose your course</h2><p>Pick up where you left off.</p><div class="rb74-grid">
         <?php foreach($courses as $course): if(!$course['active'] || $course['status']!=='published') continue; ?>
         <article class="rb74-course"><?php if($course['thumbnail_id']):?><img class="rb74-cover" src="/public-image.php?id=<?=(int)$course['thumbnail_id']?>" alt=""><?php endif;?><div class="rb74-content"><h3><?=h($course['title'])?></h3><progress class="rb77b-progress" max="100" value="<?=(int)$course['percent']?>"></progress><p><?=(int)$course['percent']?>% completed</p><a class="rb74-action" href="/student.php?course=<?=(int)$course['id']?>#learning"><?= (int)$course['percent']>=100 ? 'Watch Again' : 'Continue Learning' ?></a></div></article>
@@ -218,7 +223,7 @@ function rb72_date($v)
                                 </tr><?php endforeach; ?></tbody>
                     </table><?php endif; ?></div>
         </section>
-        <section id="profile" data-rb72-panel>
+        <section id="profile" data-rb72-panel><?php if (!$rb79CanProfile): ?><p>Profile access is disabled. Contact support.</p><?php else: ?>
             <div class="rb72-panel rb722-profile">
                 <div class="rb722-profile-head">
                     <div class="rb724-photo">
@@ -362,8 +367,9 @@ function rb72_date($v)
                         <div class="rb722-actions"><button type="submit">Change password</button></div>
                     </form>
                 </dialog>
-            </div>
+            </div><?php endif; ?>
         </section>
+        <?php if ($rb79CanProfile): ?><section id="devices" data-rb72-panel hidden><?php require __DIR__.'/includes/student-devices783.php'; ?></section><?php endif; ?>
     </main>
 </body>
 

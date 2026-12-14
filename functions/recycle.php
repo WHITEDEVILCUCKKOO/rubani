@@ -26,7 +26,7 @@ function rb75_action(int $uid,int $id,string $action): void {
  if($action==='restore'){if(strtotime($r['expires_at'].' UTC')<=time()) throw new DomainException('Recovery period expired');$v=json_decode($r['snapshot'],true,512,JSON_THROW_ON_ERROR);$status=$v['status']??'';if(!in_array($status,['active','blocked','pending','archived'],true)) throw new DomainException('Invalid snapshot');run('UPDATE users SET status=?,auth_version=auth_version+1 WHERE id=?',[$status,$target]);}
  if($action==='purge') run("UPDATE crm_recycle_bin SET module_name='users_retired',snapshot='{}' WHERE id=?",[$id]);else run('DELETE FROM crm_recycle_bin WHERE id=?',[$id]);rb75_log($uid,'recycle_'.$action,'users',$target);db()->commit();return;
  } if($t==='video_files'){
- if(!privileged($uid)||!allowed($uid,$action==='restore'?'videos.update':'videos.delete')) throw new DomainException('Video permission required');
+ if(!privileged($uid)||!allowed($uid,$action==='restore'?'videos.archive':'videos.delete')) throw new DomainException('Video permission required');
  $target=(int)$r['record_id'];
  $video=one('SELECT * FROM video_files WHERE id=? FOR UPDATE',[$target]);
  if(!$video || (int)$video['lifecycle_active']!==0 || in_array($video['status'],['uploaded','processing'],true)) throw new DomainException('Video unavailable or changed');

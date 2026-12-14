@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/device78.php';
+require_once __DIR__.'/device-choice784.php';
 // Explicit opt-in for local loopback development only.
 function local_password_only(): bool {
     return env('APP_ENV') === 'local' && env('LOCAL_SKIP_OTP') === 'true'
@@ -19,7 +20,7 @@ function rb71_role(int $id,string $portal): bool {
 }
 function current_user(): ?array {if(empty($_SESSION['token'])) return null; $r=one('SELECT u.*,s.id AS sid FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP() AND u.status=\'active\' AND s.last_seen_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL ? SECOND)',[digest($_SESSION['token']),setting('session_idle_seconds',1800)]); if(!$r || !rb71_role((int)$r['id'],$_SESSION['portal']??'') || (int)$r['auth_version']!==($_SESSION['version']??0)) return null; if(privileged((int)$r['id']) && empty($_SESSION['mfa']) && !(local_password_only() && !empty($_SESSION['local_password_only']))) return null; if(($_SESSION['portal']??'')==='student' && !rb78_check($r)) return null; run('UPDATE user_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE id=?',[$r['sid']]); return $r;}
 function require_permission(string $code): array {$u=current_user(); if(!$u||!allowed((int)$u['id'],$code)){http_response_code(403);exit('Access denied');} return $u;}
-function finish_login(array $u,bool $mfa=false): void {
+function finish_login(array $u,bool $mfa=false, ?int $removeDevice=null): void {
     $portal=$_SESSION['pending_portal']??'';
     if(!rb71_role((int)$u['id'],$portal)) throw new DomainException('Invalid credentials.');
     session_regenerate_id(true); $_SESSION=[]; $token=bin2hex(random_bytes(32));
@@ -27,10 +28,11 @@ function finish_login(array $u,bool $mfa=false): void {
     try {
         $fresh=one('SELECT * FROM users WHERE id=? FOR UPDATE',[$u['id']]);
         if(!$fresh || $fresh['status']!=='active' || (int)$fresh['auth_version']!==(int)$u['auth_version']) throw new DomainException('Sign-in unavailable.');
+        if($removeDevice!==null){if($portal!=='student') throw new DomainException('Invalid request.'); rb784_remove_locked($fresh,$removeDevice);}
         $device=$portal==='student'?rb78_register((int)$u['id']):null;
         run('INSERT INTO user_sessions(user_id,device_id,token_hash,expires_at,last_seen_at,ip) VALUES(?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND),UTC_TIMESTAMP(),?)',[$u['id'],$device,digest($token),setting('session_absolute_seconds',43200),ip()]);
         run('UPDATE users SET last_login_at=UTC_TIMESTAMP() WHERE id=?',[$u['id']]); audit('login_success',(int)$u['id']); db()->commit();
-    } catch(Throwable $e){db()->rollback();throw $e;}
+    } catch(Throwable $e){db()->rollback(); if($e instanceof RubaniDeviceChoice && $portal==='student' && $removeDevice===null){$_SESSION['rb784']=['uid'=>(int)$u['id'],'version'=>(int)$u['auth_version'],'until'=>time()+300];} throw $e;}
     $_SESSION=['token'=>$token,'version'=>(int)$u['auth_version'],'mfa'=>$mfa,'portal'=>$portal];
 }
 function login(string $identifier,string $password,string $portal='student'): void {

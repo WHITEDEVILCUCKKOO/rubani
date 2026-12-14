@@ -5,6 +5,8 @@ require_once dirname(__DIR__).'/functions/materials-d4.php';
 $u=current_user();
 if(!$u || !rb71_role((int)$u['id'],'student')){http_response_code(403);exit;}
 $uid=(int)$u['id'];
+if (!allowed($uid, 'student.learn')) { http_response_code(403); exit('Learning access denied'); }
+
 try {
  if($_SERVER['REQUEST_METHOD']!=='POST'){http_response_code(405);exit;}
  post_guard(); limit('material_download',(string)$uid,20,60);

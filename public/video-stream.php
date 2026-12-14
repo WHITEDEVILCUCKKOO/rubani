@@ -7,9 +7,9 @@ if (!$u) {
     exit;
 }
 $id = (int)($_GET['video'] ?? 0);
-$admin = privileged((int)$u['id']) && allowed((int)$u['id'], 'videos.view');
+$admin = privileged((int)$u['id']) && allowed((int)$u['id'], 'videos.view') && allowed((int)$u['id'], 'videos.preview');
 $token = $_GET['token'] ?? '';
-if (!$admin && (($_SESSION['portal'] ?? '') !== 'student' || !is_string($token) || empty($_SESSION['rb77c_secret']) || !hash_equals(hash_hmac('sha256', (string)$id, $_SESSION['rb77c_secret']), $token))) { http_response_code(403); exit; }
+if (!$admin && (!allowed((int)$u['id'], 'student.learn') || ($_SESSION['portal'] ?? '') !== 'student' || !is_string($token) || empty($_SESSION['rb77c_secret']) || !hash_equals(hash_hmac('sha256', (string)$id, $_SESSION['rb77c_secret']), $token))) { http_response_code(403); exit; }
 header('Cache-Control: private, no-store');
 header('Cross-Origin-Resource-Policy: same-origin');
 $file = $_GET['file'] ?? 'index.m3u8';
@@ -17,8 +17,8 @@ if (!is_string($file) || !preg_match('/^(index\.m3u8|seg[0-9]{6}\.ts)$/D', $file
     http_response_code(404);
     exit;
 }
-$v = one("SELECT object_key FROM video_files WHERE id=? AND status='ready' AND lifecycle_active=1 AND lifecycle_archived=0", [$id]);
-$access = (privileged((int)$u['id']) && allowed((int)$u['id'], 'videos.view')) || one("SELECT lv.id FROM lecture_videos lv JOIN course_lectures l ON l.id=lv.lecture_id JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id JOIN enrollments e ON e.course_id=m.course_id WHERE lv.video_id=? AND lv.published_at<=UTC_TIMESTAMP() AND lv.retired_at IS NULL AND l.status='published' AND m.status='published' AND c.status='published' AND e.user_id=? AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()) AND e.revoked_at IS NULL", [$id, $u['id']]);
+$v = one("SELECT object_key FROM video_files WHERE id=? AND status='ready' AND lifecycle_active=1 AND lifecycle_archived=0 AND NOT EXISTS(SELECT 1 FROM crm_recycle_bin b WHERE b.record_id=video_files.id AND b.module_name IN ('video_files','videos_retired'))", [$id]);
+$access = $admin || one("SELECT lv.id FROM lecture_videos lv JOIN course_lectures l ON l.id=lv.lecture_id JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id JOIN enrollments e ON e.course_id=m.course_id WHERE lv.video_id=? AND lv.published_at<=UTC_TIMESTAMP() AND lv.retired_at IS NULL AND l.status='published' AND m.status='published' AND c.status='published' AND e.user_id=? AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()) AND e.revoked_at IS NULL", [$id, $u['id']]);
 if (!$v || !$access || !preg_match('~^([a-f0-9]{32})/original$~D', $v['object_key'], $m)) {
     http_response_code(403);
     exit;
@@ -26,7 +26,9 @@ if (!$v || !$access || !preg_match('~^([a-f0-9]{32})/original$~D', $v['object_ke
 // Resolve only registered renditions, never arbitrary client-supplied paths.
 $quality = $_GET['quality'] ?? '';
 if (!is_string($quality) || ($quality !== '' && !preg_match('/^[0-9]{1,5}p$/D', $quality))) { http_response_code(404); exit; }
-$base = '/video-stream.php?video='.$id.($admin ? '' : '&token='.rawurlencode($token));
+$player = $_GET['player'] ?? '';
+if (!$admin && (!is_string($player) || !preg_match('/^[a-f0-9]{64}$/D', $player))) { http_response_code(403); exit; }
+$base = '/video-stream.php?video='.$id.($admin ? '' : '&token='.rawurlencode($token).'&player='.rawurlencode($player));
 $root = rb5root().'/'.$m[1];
 $levels = [];
 foreach (run("SELECT quality,playlist_key,width,height,bitrate FROM video_qualities WHERE video_id=? ORDER BY height", [$id])->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
@@ -41,7 +43,20 @@ foreach (run("SELECT quality,playlist_key,width,height,bitrate FROM video_qualit
 if ($quality !== '' && !isset($levels[$quality])) { http_response_code(404); exit; }
 $download = ($_GET['download'] ?? '') === '1';
 if ($download && (!$admin || !allowed((int)$u['id'], 'videos.download'))) { http_response_code(403); exit; }
-session_write_close();
+// Student lease is checked for every media request, including direct segment URLs.
+if (!$admin) {
+    require_once dirname(__DIR__).'/functions/playback78c.php';
+    $action = $_POST['playback_action'] ?? '';
+    if ($_SERVER['REQUEST_METHOD']==='POST') {
+        post_guard();
+        if (!in_array($action,['heartbeat','release'],true)) { http_response_code(400); exit; }
+    }
+    session_write_close();
+    try { $ok=rb78c_lease($u,$player,$action==='release'); }
+    catch (Throwable $e) { error_log('Playback lease: '.get_class($e)); http_response_code(503); exit; }
+    if (!$ok) { http_response_code(409); exit('Another player is active.'); }
+    if ($_SERVER['REQUEST_METHOD']==='POST') { http_response_code(204); exit; }
+} else { session_write_close(); }
 if ($file === 'index.m3u8' && $quality === '' && !$download && $levels) {
     header('Content-Type: application/vnd.apple.mpegurl');
     echo "#EXTM3U\n#EXT-X-VERSION:3\n";

@@ -4,6 +4,8 @@ require_once dirname(__DIR__).'/functions/progress77.php';
 $u=current_user();
 if(!$u || !rb71_role((int)$u['id'],'student')){http_response_code(403);exit;}
 $uid=(int)$u['id'];
+if (!allowed($uid, 'student.learn')) { http_response_code(403); exit('Learning access denied'); }
+
 header('Cache-Control: no-store');
 $cid=filter_var($_GET['course']??0,FILTER_VALIDATE_INT);$pid=filter_var($_GET['part']??0,FILTER_VALIDATE_INT);
 if(!$cid || !$pid || !rb77b_access($uid,$cid)){http_response_code(403);exit;}

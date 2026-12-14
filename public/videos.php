@@ -9,12 +9,12 @@ if (!privileged($uid)) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     post_guard();
     if (field('action') === 'retry') {
-        require_permission('videos.update');
+        require_permission('videos.retry');
         $id = (int)field('video');
         db()->begin_transaction();
         try {
             $job = one("SELECT id,status FROM video_processing_jobs WHERE video_id=? AND job_type='hls' ORDER BY id DESC LIMIT 1 FOR UPDATE", [$id]);
-            $v = one('SELECT status FROM video_files WHERE id=? FOR UPDATE', [$id]);
+            $v = one("SELECT status FROM video_files WHERE id=? AND lifecycle_archived=0 AND NOT EXISTS(SELECT 1 FROM crm_recycle_bin b WHERE b.record_id=video_files.id AND b.module_name IN ('video_files','videos_retired')) FOR UPDATE", [$id]);
             if (!$job || $job['status'] !== 'failed' || !$v || $v['status'] !== 'failed') throw new DomainException('Not retryable');
             run("UPDATE video_processing_jobs SET status='queued',available_at=UTC_TIMESTAMP(),last_error=NULL WHERE id=?", [$job['id']]);
             run("UPDATE video_files SET status='uploaded' WHERE id=?", [$id]);
@@ -27,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
     if (in_array(field('action'), ['delete', 'archive', 'restore_archive', 'activate', 'deactivate'], true)) {
+        require_permission(match(field('action')){'delete'=>'videos.delete','archive','restore_archive'=>'videos.archive',default=>'videos.activate'});
         require dirname(__DIR__) . '/functions/video-lifecycle.php';
         try {
             rb76_video_action($uid, (int)field('video'), field('action'));
@@ -42,34 +43,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (field('action') === 'metadata') {
         require_permission('videos.update');
-        $id = (int)field('video');
-        $part = (int)field('part');
-        $title = trim(field('title'));
-        if ($part < 1 || $part > 9999 || strlen($title) > 191) {
-            http_response_code(400);
-            exit('Invalid part or title');
-        }
-        db()->begin_transaction();
+        require_once dirname(__DIR__).'/functions/video-order.php';
         try {
-            $v = one('SELECT id,part_no FROM video_files WHERE id=? FOR UPDATE', [$id]);
-            if (!$v || ($part !== (int)$v['part_no'] && one('SELECT id FROM lecture_videos WHERE video_id=?', [$id]))) throw new DomainException('Published versions cannot change part');
-            run('UPDATE video_files SET part_no=?,part_title=? WHERE id=?', [$part, $title, $id]);
-            run('INSERT INTO activity_logs(actor_id,event,target_type,target_id,ip,details) VALUES(?,?,?,?,?,?)', [$uid, 'video_metadata', 'video', $id, ip(), rb_log_details()]);
-            db()->commit();
+            rb792_order($uid);
+        } catch (DomainException $e) {
+            $_SESSION['rb5flash']=['error'=>true,'message'=>$e->getMessage()];
         } catch (Throwable $e) {
-            db()->rollback();
-            $_SESSION['rb5flash'] = ['error' => true, 'message' => 'Cannot edit a published version or invalid video.'];
+            error_log('Video order: '.$e->getMessage());
+            $_SESSION['rb5flash']=['error'=>true,'message'=>'Video update failed. No changes saved.'];
         }
-        header('Location: videos.php');
-        exit;
+        header('Location: videos.php'); exit;
     }
+    if(field('action') !== 'publish'){http_response_code(400);exit('Invalid action');}
     require_permission('videos.publish');
     $id = (int)field('video');
     db()->begin_transaction();
     try {
-        $s = one("SELECT s.lecture_id FROM upload_sessions s JOIN video_files v ON v.id=s.video_id WHERE v.id=? AND v.status='ready' AND v.lifecycle_active=1", [$id]);
+        $scope = one('SELECT lecture_id FROM upload_sessions WHERE video_id=? LIMIT 1', [$id]);
+        if (!$scope || !one('SELECT id FROM course_lectures WHERE id=? FOR UPDATE', [$scope['lecture_id']])) throw new DomainException('Lecture unavailable');
+        $s = one("SELECT s.lecture_id FROM upload_sessions s JOIN video_files v ON v.id=s.video_id WHERE v.id=? AND v.status='ready' AND v.lifecycle_active=1 AND v.lifecycle_archived=0 AND NOT EXISTS(SELECT 1 FROM crm_recycle_bin b WHERE b.record_id=v.id AND b.module_name IN ('video_files','videos_retired')) FOR UPDATE", [$id]);
         if (!$s) throw new DomainException('Video not ready');
         $l = $s['lecture_id'];
+        if ((int)$l !== (int)$scope['lecture_id']) throw new DomainException('Lecture changed');
         $part = (int)one('SELECT part_no FROM video_files WHERE id=?', [$id])['part_no'];
         one('SELECT id FROM course_lectures WHERE id=? FOR UPDATE', [$l]);
         $v = one('SELECT COALESCE(MAX(version_no),0) AS n FROM lecture_videos WHERE lecture_id=?', [$l]);
@@ -91,6 +86,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $flash = $_SESSION['rb5flash'] ?? null;
 unset($_SESSION['rb5flash']);
+$swap = $_SESSION['rb792_swap'] ?? null;
+if ($swap && $swap['expires'] < time()) { unset($_SESSION['rb792_swap']); $swap=null; }
 $rb5page = true;
 $dashboard = false;
 $t = '';
@@ -144,7 +141,7 @@ $pages = max(1, (int)ceil($total / 20));
 $page = max(1, min($pages, (int)($_GET['page'] ?? 1)));
 $offset = ($page - 1) * 20;
 $rows = run('SELECT v.*,l.title AS lecture_title,m.title AS module_title,c.title AS course_title, EXISTS(SELECT 1 FROM lecture_videos lv WHERE lv.video_id=v.id AND lv.lecture_id=l.id AND lv.retired_at IS NULL AND lv.published_at<=UTC_TIMESTAMP()) AS is_active, EXISTS(SELECT 1 FROM lecture_videos hist WHERE hist.video_id=v.id) AS has_history' . $join . $filter . ' ORDER BY v.id DESC LIMIT 20 OFFSET ?', [...$args, $offset])->get_result();
-$lectures = allowed($uid, 'videos.create') ? run('SELECT l.id,l.title,m.id AS module_id,c.id AS course_id,m.title AS module_title,c.title AS course_title FROM course_lectures l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id ORDER BY c.title,m.sort_order,m.id,l.sort_order,l.id')->get_result() : [];
+$lectures = allowed($uid, 'videos.upload') ? run('SELECT l.id,l.title,m.id AS module_id,c.id AS course_id,m.title AS module_title,c.title AS course_title FROM course_lectures l JOIN course_modules m ON m.id=l.module_id JOIN courses c ON c.id=m.course_id ORDER BY c.title,m.sort_order,m.id,l.sort_order,l.id')->get_result() : [];
 function rb5pageurl(int $n): string
 {
     return 'videos.php?' . http_build_query(array_merge(array_intersect_key($_GET, array_flip(['course', 'module', 'lecture', 'part'])), ['lifecycle' => $GLOBALS['lifecycle'], 'q' => $GLOBALS['q'], 'status' => $GLOBALS['status'], 'page' => $n]));
@@ -195,14 +192,26 @@ function rb5pageurl(int $n): string
             <div class="rb04-kicker">LEARNING / MEDIA</div>
             <h1>Video Manager</h1>
             <p id="rb57-worker" role="status">Checking worker…</p><?php if ($flash): ?><p class="rb5-flash" role="status" data-error="<?= $flash['error'] ? 1 : 0 ?>"><?= h($flash['message']) ?></p><?php endif; ?>
-            <?php if (allowed($uid, 'videos.create')): ?><form id="rb5form" class="rb04-form">
+            <?php if ($swap && allowed($uid,'videos.update')): ?>
+                <form method="post" class="rb04-form" role="alertdialog" aria-label="Confirm video order swap">
+                    <h2>Part number already exists</h2>
+                    <p><?= h($swap['name']) ?>: Part <?= $swap['old'] ?> → <?= $swap['part'] ?></p>
+                    <p><?= h($swap['other_name']) ?>: Part <?= $swap['part'] ?> → <?= $swap['old'] ?></p>
+                    <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
+                    <input type="hidden" name="action" value="metadata">
+                    <input type="hidden" name="swap_token" value="<?= h($swap['token']) ?>">
+                    <button name="swap_choice" value="confirm">Confirm Swap</button>
+                    <button name="swap_choice" value="cancel">Cancel</button>
+                </form>
+            <?php endif; ?>
+            <?php if (allowed($uid, 'videos.upload')): ?><form id="rb5form" class="rb04-form">
                     <h2>Upload videos</h2><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><label>Course<select id="rb5course" required>
                             <option value="">Select course</option>
                         </select></label><label>Module<select id="rb5module" required>
                             <option value="">Select module</option>
                         </select></label><label>Lecture<select name="lecture" required>
                             <option value="">Select lecture</option><?php foreach ($lectures as $l): ?><option value="<?= $l['id'] ?>" data-course="<?= $l['course_id'] ?>" data-module="<?= $l['module_id'] ?>" data-course-title="<?= h($l['course_title']) ?>" data-module-title="<?= h($l['module_title']) ?>"><?= h($l['title']) ?></option><?php endforeach; ?>
-                        </select></label><label>Videos<input type="file" multiple accept=".mp4,.mov,.webm,.mkv" required></label>
+                        </select></label><label>Starting part number (optional)<input type="number" name="starting_part" min="1" max="9999" placeholder="Automatic — next part"></label><small>Leave blank for automatic numbering. Multiple files use consecutive parts.</small><label>Videos<input type="file" multiple accept=".mp4,.mov,.webm,.mkv" required></label>
                     <p>Maximum 5 GB per file. Select the same file again to resume an interrupted upload.</p><button>Upload / resume</button><progress max="100" value="0"></progress>
                     <p role="status" id="rb5status"></p>
                 </form><?php endif; ?>
@@ -232,25 +241,25 @@ function rb5pageurl(int $n): string
                     <tbody><?php foreach ($rows as $r): ?><tr>
                                 <td><strong><?= h($r['part_title'] ?: $r['original_name']) ?></strong><br>Part <?= (int)$r['part_no'] ?><?php if (allowed($uid, 'videos.update') && $r['status'] !== 'archived'): ?><details>
                                         <summary>Edit part</summary>
-                                        <form method="post" class="rb5-meta"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="metadata"><input type="hidden" name="video" value="<?= $r['id'] ?>"><label>Title<input name="title" maxlength="191" value="<?= h($r['part_title'] ?? '') ?>"></label><label>Part / order<input type="number" name="part" min="1" max="9999" value="<?= $r['part_no'] ?>" required <?= $r['has_history'] ? 'readonly' : '' ?>></label><?php if ($r['has_history']): ?><small>Published version: part number locked; title editable.</small><?php endif; ?><button>Save part</button></form>
+                                        <form method="post" class="rb5-meta"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="metadata"><input type="hidden" name="video" value="<?= $r['id'] ?>"><label>Title<input name="title" maxlength="191" value="<?= h($r['part_title'] ?? '') ?>"></label><label>Part / order<input type="number" name="part" min="1" max="9999" value="<?= $r['part_no'] ?>" required></label><small>Changing an occupied part requires confirmation.</small><button>Save part</button></form>
                                     </details><?php endif; ?></td>
                                 <td><?= h($r['course_title']) ?> / <?= h($r['module_title']) ?> / <?= h($r['lecture_title']) ?></td>
                                 <td><span><?= h(ucfirst($r['status'])) ?></span>
-                                    <div class="rb57-track" data-video="<?= (int)$r['id'] ?>" data-state="<?= h($r['status']) ?>"></div><?php if ($r['status'] === 'failed' && allowed($uid, 'videos.update')): ?><form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="retry"><input type="hidden" name="video" value="<?= (int)$r['id'] ?>"><button>Retry processing</button></form><?php endif; ?>
+                                    <div class="rb57-track" data-video="<?= (int)$r['id'] ?>" data-state="<?= h($r['status']) ?>"></div><?php if ($r['status'] === 'failed' && allowed($uid, 'videos.retry')): ?><form method="post"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="retry"><input type="hidden" name="video" value="<?= (int)$r['id'] ?>"><button>Retry processing</button></form><?php endif; ?>
                                 </td>
                                 <td><?= number_format($r['size_bytes'] / 1048576, 1) ?> MB</td>
                                 <td>
-                                    <div class="rb5-actions"><small><?= ($r['lifecycle_archived'] || $r['status'] === 'archived') ? 'Archived' : ($r['lifecycle_active'] ? 'Active' : 'Inactive') ?></small><?php foreach (['activate' => 'Activate', 'deactivate' => 'Deactivate', 'archive' => 'Archive', 'restore_archive' => 'Restore archive', 'delete' => 'Delete'] as $act => $label): if (!allowed($uid, $act === 'delete' ? 'videos.delete' : 'videos.update') || in_array($r['status'], ['uploaded', 'processing'], true)) continue;
+                                    <div class="rb5-actions"><small><?= ($r['lifecycle_archived'] || $r['status'] === 'archived') ? 'Archived' : ($r['lifecycle_active'] ? 'Active' : 'Inactive') ?></small><?php foreach (['activate' => 'Activate', 'deactivate' => 'Deactivate', 'archive' => 'Archive', 'restore_archive' => 'Restore archive', 'delete' => 'Delete'] as $act => $label): if (!allowed($uid, match($act){'delete'=>'videos.delete','archive','restore_archive'=>'videos.archive',default=>'videos.activate'}) || in_array($r['status'], ['uploaded', 'processing'], true)) continue;
                                                                                                                                                                                                                 if ($act === 'restore_archive' && !$r['lifecycle_archived']) continue;
                                                                                                                                                                                                                 if (in_array($act, ['archive', 'activate', 'deactivate'], true) && ($r['status'] === 'archived' || $r['lifecycle_archived'])) continue;
                                                                                                                                                                                                                 if ($act === 'activate' && ($r['status'] !== 'ready' || $r['lifecycle_active'])) continue;
-                                                                                                                                                                                                                if ($act === 'deactivate' && !$r['lifecycle_active']) continue; ?><form method="post" class="<?= $act === 'delete' ? 'rb75-delete' : '' ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="<?= h($act) ?>"><input type="hidden" name="video" value="<?= (int)$r['id'] ?>"><input type="hidden" name="confirmation" value=""><button class="rb5-action"><?= h($label) ?></button></form><?php endforeach; ?><?php if (allowed($uid, 'videos.download') && in_array($r['status'], ['uploaded', 'processing', 'ready', 'failed'], true)): ?><a class="rb5-action" href="video-download.php?video=<?= (int)$r['id'] ?>">Download original</a><?php endif; ?><?php if ($r['status'] === 'ready'): ?><a class="rb5-action" href="video-preview.php?video=<?= (int)$r['id'] ?>" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true">
+                                                                                                                                                                                                                if ($act === 'deactivate' && !$r['lifecycle_active']) continue; ?><form method="post" class="<?= $act === 'delete' ? 'rb75-delete' : '' ?>"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="action" value="<?= h($act) ?>"><input type="hidden" name="video" value="<?= (int)$r['id'] ?>"><input type="hidden" name="confirmation" value=""><button class="rb5-action"><?= h($label) ?></button></form><?php endforeach; ?><?php if (allowed($uid, 'videos.download') && in_array($r['status'], ['uploaded', 'processing', 'ready', 'failed'], true)): ?><a class="rb5-action" href="video-download.php?video=<?= (int)$r['id'] ?>">Download original</a><?php endif; ?><?php if ($r['status'] === 'ready'): ?><?php if (allowed($uid,'videos.preview') && $r['lifecycle_active'] && !$r['lifecycle_archived']): ?><a class="rb5-action" href="video-preview.php?video=<?= (int)$r['id'] ?>" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true">
                                                     <path d="m8 5 12 7-12 7z" />
-                                                </svg>Preview video</a>
+                                                </svg>Preview video</a><?php endif; ?>
                                                 <?php require __DIR__.'/includes/quality-e2.php'; ?>
-                                            <details class="rb57-advanced">
-                                                <summary>Advanced options</summary><a class="rb5-action" href="video-stream.php?video=<?= (int)$r['id'] ?>&amp;download=1">HLS playlist</a><button type="button" class="rb5-copy" data-url="video-stream.php?video=<?= (int)$r['id'] ?>">Copy URL</button>
-                                            </details><?php if ($r['is_active']): ?><strong class="rb5-active"><?= $r['lifecycle_active'] && !$r['lifecycle_archived'] ? 'Published / Active' : 'Published / Hidden' ?></strong><?php elseif ($r['lifecycle_active'] && !$r['lifecycle_archived'] && allowed($uid, 'videos.publish')): ?><form method="post" class="rb5-publish"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="video" value="<?= $r['id'] ?>"><button>Publish as active version</button></form><?php endif; ?><?php else: ?><?php foreach (['Preview video', 'HLS playlist', 'Copy URL', 'Publish'] as $disabledAction): ?><button type="button" class="rb5-action" disabled title="Available after processing" style="opacity:.5;cursor:not-allowed"><?= h($disabledAction) ?></button><?php endforeach; ?><?php endif; ?>
+                                            <?php if(allowed($uid,'videos.preview') && $r['lifecycle_active'] && !$r['lifecycle_archived']): ?><details class="rb57-advanced">
+                                                <summary>Advanced options</summary><?php if(allowed($uid,'videos.download')): ?><a class="rb5-action" href="video-stream.php?video=<?= (int)$r['id'] ?>&amp;download=1">HLS playlist</a><?php endif; ?><button type="button" class="rb5-copy" data-url="video-stream.php?video=<?= (int)$r['id'] ?>">Copy URL</button>
+                                            </details><?php endif; ?><?php if ($r['is_active']): ?><strong class="rb5-active"><?= $r['lifecycle_active'] && !$r['lifecycle_archived'] ? 'Published / Active' : 'Published / Hidden' ?></strong><?php elseif ($r['lifecycle_active'] && !$r['lifecycle_archived'] && allowed($uid, 'videos.publish')): ?><form method="post" class="rb5-publish"><input type="hidden" name="action" value="publish"><input type="hidden" name="csrf" value="<?= h(csrf()) ?>"><input type="hidden" name="video" value="<?= $r['id'] ?>"><button>Publish as active version</button></form><?php endif; ?><?php else: ?><?php foreach (['Preview video'=>'videos.preview', 'HLS playlist'=>'videos.download', 'Copy URL'=>'videos.preview', 'Publish'=>'videos.publish'] as $disabledAction=>$permission): if(!allowed($uid,$permission)) continue; ?><button type="button" class="rb5-action" disabled title="Available after processing" style="opacity:.5;cursor:not-allowed"><?= h($disabledAction) ?></button><?php endforeach; ?><?php endif; ?>
                                     </div>
                                 </td>
                             </tr><?php endforeach; ?><?php if (!$total): ?><tr>

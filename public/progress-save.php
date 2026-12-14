@@ -5,7 +5,9 @@ header('Content-Type: application/json');
 post_guard();
 function rb77b_reply(int $code,array $data): never {http_response_code($code);echo json_encode($data);exit;}
 $u=current_user();if(!$u||($_SESSION['portal']??'')!=='student'||!rb71_role((int)$u['id'],'student'))rb77b_reply(403,['error'=>'Access denied']);
-$uid=(int)$u['id'];$cid=(int)field('course');$pid=(int)field('part');
+$uid=(int)$u['id'];
+if (!allowed($uid, 'student.learn')) { http_response_code(403); exit('Learning access denied'); }
+$cid=(int)field('course');$pid=(int)field('part');
 if(!rb77b_access($uid,$cid))rb77b_reply(403,['error'=>'Course access expired']);
 try {limit('video_progress',(string)$uid,180,60);}catch(DomainException $e){rb77b_reply(429,['error'=>'Please retry']);}
 // Serialize writes per student using a transaction and account row lock.

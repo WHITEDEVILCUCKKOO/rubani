@@ -2,7 +2,9 @@
 require dirname(__DIR__).'/bootstrap/app.php';
 require_once dirname(__DIR__).'/functions/reviews-d5.php';
 $u=current_user(); if(!$u || ($_SESSION['portal']??'')!=='student' || !rb71_role((int)$u['id'],'student')){http_response_code(403);exit('Student access only');}
-post_guard(); $uid=(int)$u['id']; $cid=(int)field('course'); $part=(int)field('part');
+post_guard(); $uid=(int)$u['id'];
+if (!allowed($uid, 'student.learn')) { http_response_code(403); exit('Learning access denied'); }
+ $cid=(int)field('course'); $part=(int)field('part');
 if(!rb77b_access($uid,$cid)){http_response_code(403);exit('Course access unavailable');}
 $parts=rb77b_parts($uid,$cid); if(!$parts || rb77b_percent($parts)<rbd5_threshold($cid)){http_response_code(403);exit('Review not unlocked yet');}
 $rating=filter_var(field('rating'),FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>5]]); $body=trim(field('body'));

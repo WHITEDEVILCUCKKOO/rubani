@@ -9,6 +9,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     post_guard();
     try {
         switch (field('action')) {
+            case 'device_choice':
+                if ($portal !== 'student' || current_user()) throw new DomainException('Invalid request.');
+                rb784_continue(field('password'),field('device_id'));
+                break;
+            case 'device_cancel':
+                if ($portal !== 'student') throw new DomainException('Invalid request.');
+                unset($_SESSION['rb784']);
+                break;
             case 'login':
                 if (current_user()) throw new DomainException('Sign out first.');
                 login(trim(field('identifier')), field('password'), $portal);
@@ -101,7 +109,8 @@ if (!in_array($view, ['login', 'register', 'recovery'], true) || ($view === 'reg
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && field('action') === 'register' && !isset($_SESSION['challenge'])) $view = 'register';
 $challenge = !empty($_SESSION['challenge']) && ($_SESSION['pending_portal'] ?? $_SESSION['recovery_portal'] ?? '') === $portal;
 $reset = !empty($_SESSION['reset']) && ($_SESSION['recovery_portal'] ?? '') === $portal && $portal !== 'owner';
-$heading = $u ? 'Welcome back' : ($reset ? 'Set a new password' : ($challenge ? 'Verify your email' : ($view === 'register' ? 'Create your account' : ($view === 'recovery' ? 'Recover your account' : 'Welcome back'))));
+$rb784 = !$u && $portal==='student' && $view==='login' && !$challenge && !$reset ? rb784_pending() : null;
+$heading = $rb784 ? 'Device limit reached' : ($u ? 'Welcome back' : ($reset ? 'Set a new password' : ($challenge ? 'Verify your email' : ($view === 'register' ? 'Create your account' : ($view === 'recovery' ? 'Recover your account' : 'Welcome back')))));
 ?>
 <!doctype html>
 <html lang="en">
@@ -130,6 +139,14 @@ $heading = $u ? 'Welcome back' : ($reset ? 'Set a new password' : ($challenge ? 
                     <p><?= ($_SESSION['portal'] ?? '') === $portal ? 'You are signed in.' : 'Sign out before switching portals.' ?></p>
                 </div>
                 <form method="post" action="<?= h($entry) ?>"><?php hidden('logout'); ?><button class="rb71-submit">Sign out</button></form>
+            <?php elseif ($rb784): ?>
+                <p>Choose an existing browser to remove, then confirm your password. This will sign out that device.</p>
+                <form method="post" action="<?=h($entry)?>"><?php hidden('device_choice'); ?>
+                <label>Registered device<select name="device_id" required><option value="">Select device</option>
+                <?php foreach(run('SELECT id,label,last_seen_at FROM user_devices WHERE user_id=? AND revoked_at IS NULL ORDER BY last_seen_at DESC,id DESC',[(int)$rb784['uid']])->get_result()->fetch_all(MYSQLI_ASSOC) as $d): ?>
+                <option value="<?=(int)$d['id']?>"><?=h(rb784_label($d['label']??'').' · '.($d['last_seen_at']?(new DateTimeImmutable($d['last_seen_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('d M Y, h:i A').' IST':'No activity'))?></option><?php endforeach; ?></select></label>
+                <label>Current password<input type="password" name="password" maxlength="72" required autocomplete="current-password"></label><button class="rb71-submit">Remove device and sign in</button></form>
+                <form method="post" action="<?=h($entry)?>"><?php hidden('device_cancel'); ?><button class="rb71-submit">Cancel</button></form>
             <?php elseif ($reset): ?><form method="post" action="<?= h($entry) ?>"><?php hidden('reset'); ?><label>New password<input type="password" name="password" minlength="12" maxlength="72" required autocomplete="new-password"></label><button class="rb71-submit">Update password</button></form>
             <?php elseif ($challenge && !$local): ?><form method="post" action="<?= h($entry) ?>"><?php hidden('verify'); ?><label>Verification code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label><button class="rb71-submit">Verify code</button></form>
             <?php elseif ($view === 'register'): ?><form method="post" action="<?= h($entry) ?>?view=register"><?php hidden('register'); ?><label>Full name<input name="name" maxlength="191" required autocomplete="name"></label><label>Username<input name="username" pattern="[A-Za-z0-9_]{3,40}" required autocomplete="username"></label><label>Email address<input name="email" type="email" maxlength="191" required autocomplete="email"></label><label>Password<span class="rb71-password"><input type="password" name="password" minlength="12" maxlength="72" required autocomplete="new-password"><button type="button" data-rb71-toggle aria-label="Show password" aria-pressed="false">Show</button></span></label><small>Use at least 12 characters (maximum 72 bytes).</small><button class="rb71-submit">Create account</button></form>

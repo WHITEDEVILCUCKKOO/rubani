@@ -342,6 +342,10 @@
             const files = Array.from(input.files);
 
             const lecture = lectureSelect.value;
+            const partInput = f.elements.starting_part;
+            const manual = partInput.value !== "";
+            const firstPart = Number(partInput.value);
+            if (manual && (!Number.isInteger(firstPart) || firstPart < 1 || firstPart + files.length - 1 > 9999)) { toast("Invalid starting part number", true); return; }
 
             if (!lecture) {
                 toast("Please select a lecture.", true);
@@ -390,6 +394,7 @@
             module.disabled = true;
             lectureSelect.disabled = true;
             input.disabled = true;
+            partInput.disabled = true;
             button.disabled = true;
 
             button.textContent = "Uploading...";
@@ -446,7 +451,8 @@
                         const result = await api("start", {
                             lecture,
                             name: file.name,
-                            size: file.size
+                            size: file.size,
+                            part: manual ? firstPart + completed : ""
                         });
 
                         token = result.token;
@@ -458,11 +464,12 @@
                         localStorage.setItem(key, token);
 
                         state = {
-                            chunks: []
+                            chunks: [], part: result.part
                         };
 
                     }
 
+                    if (manual && state.part != null && Number(state.part) !== firstPart + completed) throw new Error("Resumed upload has a different reserved part. Use automatic mode or its original part.");
                     const done = new Set(
                         (state.chunks || []).map(Number)
                     );
@@ -545,7 +552,7 @@
                         }
 
                         line.textContent =
-                            `${file.name} — ${pct}% ` +
+                            `${file.name} — ${state.part == null ? "Part pending" : "Part " + state.part} — ${pct}% ` +
                             `(${mb(bytes)} / ${mb(file.size)})` +
                             remaining;
 
@@ -635,6 +642,7 @@
                 module.disabled = false;
                 lectureSelect.disabled = false;
                 input.disabled = false;
+                partInput.disabled = false;
                 button.disabled = false;
 
                 button.textContent = oldButtonText;
