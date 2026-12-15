@@ -1,5 +1,16 @@
+# Environment configuration
 .env
+.env.*
+!.env.example
+
+# Composer dependencies
 /vendor/
+
+# Application logs
 /storage/logs/*
 
-/storage/videos/
+# Private application storage
+/storage/private/
+
+# PhonePe token cache
+/storage/private/phonepe/
