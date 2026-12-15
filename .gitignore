@@ -14,3 +14,13 @@
 
 # PhonePe token cache
 /storage/private/phonepe/
+
+
+# Local database backups
+/my_rubani_db*.sql
+/old sql _sadas/
+
+# Uploaded media and runtime data
+/storage/public-images/
+/storage/videos/
+/storage/quality-jobs/
