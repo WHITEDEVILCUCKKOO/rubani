@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /* =========================================================
@@ -23,6 +24,10 @@ require_once dirname(__DIR__) . '/bootstrap/app.php';
 
 require_once dirname(__DIR__)
     . '/functions/payments/payment-attempt.php';
+
+require_once __DIR__
+    . '/payment-concurrency-helper.php';
+
 
 echo PHP_EOL;
 echo "========================================" . PHP_EOL;
@@ -49,7 +54,6 @@ function rb845_db_test(
     if ($passed) {
 
         echo "PASS " . $name . PHP_EOL;
-
     } else {
 
         echo "FAIL " . $name . PHP_EOL;
@@ -212,10 +216,22 @@ try {
        5. FIRST PAYMENT RESERVATION
        ================================================ */
 
-    $first = rb845_reserve_attempt(
-        $userId,
-        $testOrderId
-    );
+    // Optional parallel concurrency testing.
+    if (in_array('--parallel', $argv, true)) {
+
+        $first = rb845_parallel_test(
+            $userId,
+            $testOrderId,
+            $testOrderNo,
+            5
+        );
+    } else {
+
+        $first = rb845_reserve_attempt(
+            $userId,
+            $testOrderId
+        );
+    }
 
     rb845_db_test(
         'First payment reservation created',
@@ -257,11 +273,11 @@ try {
         if (
             $duplicate['created'] !== false ||
             $duplicate['payment_id']
-                !== $first['payment_id'] ||
+            !== $first['payment_id'] ||
             $duplicate['merchant_txn_id']
-                !== $first['merchant_txn_id'] ||
+            !== $first['merchant_txn_id'] ||
             $duplicate['requires_reconciliation']
-                !== true
+            !== true
         ) {
 
             throw new RuntimeException(
@@ -349,7 +365,6 @@ try {
                 (int) $other['id'],
                 $testOrderId
             );
-
         } catch (DomainException $e) {
 
             $blocked = in_array(
@@ -366,7 +381,6 @@ try {
             'Unauthorized account reservation blocked',
             $blocked
         );
-
     } else {
 
         echo "SKIP Ownership test: no second active account."
@@ -389,7 +403,6 @@ try {
         'Order remains pending',
         $order['status'] === 'pending'
     );
-
 } catch (Throwable $e) {
 
     $failures++;
@@ -407,7 +420,6 @@ try {
 
         echo $e->getMessage() . PHP_EOL;
     }
-
 } finally {
 
     /* ================================================
@@ -486,7 +498,6 @@ try {
 
             echo "PASS Temporary test records removed."
                 . PHP_EOL;
-
         } catch (Throwable $e) {
 
             $db->rollback();
@@ -521,7 +532,6 @@ if ($failures === 0) {
 
     echo "PAYMENT DB INTEGRATION TEST SUCCESSFUL"
         . PHP_EOL;
-
 } else {
 
     echo "PAYMENT DB INTEGRATION TEST FAILED"
