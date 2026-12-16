@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/phonepe-token.php';
+require_once dirname(__DIR__, 2) . '/config/payment.php';
 
 /* =========================================================
    MY RUBANI - PHONEPE API SERVICE
@@ -100,10 +101,10 @@ function rb84_phonepe_request(
                 ],
 
                 CURLOPT_CONNECTTIMEOUT =>
-                    $config['connect_timeout'],
+                $config['connect_timeout'],
 
                 CURLOPT_TIMEOUT =>
-                    $config['request_timeout'],
+                $config['request_timeout'],
 
                 CURLOPT_SSL_VERIFYPEER => true,
 
@@ -136,7 +137,6 @@ function rb84_phonepe_request(
             );
 
             $curlError = curl_errno($curl);
-
         } finally {
 
             curl_close($curl);
@@ -147,8 +147,8 @@ function rb84_phonepe_request(
 
             throw new RuntimeException(
                 'PhonePe connection failed. cURL error: '
-                . $curlError
-                . '. Verify order status before retrying.'
+                    . $curlError
+                    . '. Verify order status before retrying.'
             );
         }
 
@@ -165,7 +165,7 @@ function rb84_phonepe_request(
 
             throw new RuntimeException(
                 'PhonePe request failed. HTTP status: '
-                . $httpCode
+                    . $httpCode
             );
         }
 
@@ -177,7 +177,6 @@ function rb84_phonepe_request(
                 512,
                 JSON_THROW_ON_ERROR
             );
-
         } catch (JsonException $e) {
 
             throw new RuntimeException(
@@ -249,8 +248,7 @@ function rb84_phonepe_validate_redirect(
         'mercury-uat.phonepe.com',
     ];
 
-    return
-        ($parts['scheme'] ?? '') === 'https'
+    return ($parts['scheme'] ?? '') === 'https'
         && in_array($host, $allowedHosts, true)
         && !isset($parts['user'])
         && !isset($parts['pass'])
@@ -265,7 +263,8 @@ function rb84_phonepe_validate_redirect(
    VALIDATE MERCHANT RETURN URL
    ========================================================= */
 
-function rb84_phonepe_return_url(): string {
+function rb84_phonepe_return_url(): string
+{
 
     $url = trim(
         (string) env('PHONEPE_REDIRECT_URL', '')
@@ -335,14 +334,39 @@ function rb84_phonepe_create_payment(
     string $currency = 'INR'
 ): array {
 
-    // Independent API testing only.
-    // Browser integration will be added in the next step.
-    if (PHP_SAPI !== 'cli') {
-
+    // Only CLI or local browser sandbox requests.
+    if (
+        PHP_SAPI !== 'cli' &&
+        (
+            env('APP_ENV') !== 'local' ||
+            env('PAYMENT_MODE') !== 'test' ||
+            env('PHONEPE_ENV') !== 'sandbox' ||
+            !in_array(
+                $_SERVER['REMOTE_ADDR'] ?? '',
+                ['127.0.0.1', '::1'],
+                true
+            )
+        )
+    ) {
         throw new DomainException(
-            'Payment initiation is restricted to CLI testing.'
+            'Browser payments are restricted to local sandbox testing.'
         );
     }
+
+    $config = rb81_config();
+
+    if (
+        PHP_SAPI !== 'cli' &&
+        (
+            !$config['enabled'] ||
+            $config['gateway'] !== 'phonepe'
+        )
+    ) {
+        throw new DomainException(
+            'Browser payments are disabled.'
+        );
+    }
+
 
     rb84_phonepe_config();
 
@@ -465,8 +489,8 @@ function rb84_phonepe_order_status(
     $response = rb84_phonepe_request(
         'GET',
         '/checkout/v2/order/'
-        . rawurlencode($merchantOrderId)
-        . '/status'
+            . rawurlencode($merchantOrderId)
+            . '/status'
     );
 
     $state = $response['state'] ?? '';

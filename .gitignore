@@ -24,3 +24,8 @@
 /storage/public-images/
 /storage/videos/
 /storage/quality-jobs/
+# Rubani runtime data and local backups
+/storage/permission-patch-*/
+/storage/quality-jobs/
+/storage/learning-materials/
+/storage/about-videos/

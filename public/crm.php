@@ -9,6 +9,14 @@ if (!$u || !privileged((int)$u['id'])) {
 $modules = array_filter(crm_modules(), fn($m) => allowed((int)$u['id'], $m[0] . '.view'));
 if (allowed((int)$u['id'], 'enrollments.view')) $modules['enrollments'] = ['enrollments', []];
 $t = is_string($_GET['module'] ?? null) ? $_GET['module'] : 'dashboard';
+unset($modules['orders'], $modules['payments'], $modules['refunds']);
+$rb89Routes = ['payment_dashboard'=>'payment.dashboard','orders'=>'payment.view','payments'=>'payment.view','refund_requests'=>'refund.view','refunds'=>'refund.view','financial_reports'=>'payment.revenue','payment_settings'=>'payment.settings'];
+$rb89Finance = isset($rb89Routes[$t]);
+if ($rb89Finance) {
+    if (!allowed((int)$u['id'], $rb89Routes[$t])) { http_response_code(403); exit('Access denied'); }
+    header('Cache-Control: no-store');
+    require __DIR__.'/includes/payment89-controller.php';
+}
 $rb80Recycle = $t === 'recycle_bin';
 if ($rb80Recycle) {
     $rb80Actor = (int)$u['id'];
@@ -37,7 +45,7 @@ if ($reviewD5) {
     require __DIR__ . '/includes/learning-d2-controller.php';
 }
 
-if (!$dashboard && !$learningD2 && !$device78 && !$rb792b && !$rb80Recycle && !isset($modules[$t])) {
+if (!$rb89Finance && !$dashboard && !$learningD2 && !$device78 && !$rb792b && !$rb80Recycle && !isset($modules[$t])) {
     http_response_code(403);
     exit('No module access');
 }
@@ -69,7 +77,7 @@ if ($inbox && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     exit;
 }
-if (!$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb792b && !$rb80Recycle) {
+if (!$rb89Finance && !$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb792b && !$rb80Recycle) {
     if (!isset($modules[$t])) {
         http_response_code(403);
         exit('No module access');
@@ -134,7 +142,7 @@ function rb04_page_link(string $module, int $page): string
 {
     return '?' . http_build_query(['module' => $module, 'page' => $page, 'q' => $GLOBALS['q'] ?? '', 'status' => $GLOBALS['status'] ?? '']);
 }
-$edit = !$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb792b && !$rb80Recycle && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.create'));
+$edit = !$rb89Finance && !$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb792b && !$rb80Recycle && allowed((int)$u['id'], $m[0] . ($id ? '.update' : '.create'));
 ?>
 <!doctype html>
 <html lang="en">
@@ -157,6 +165,7 @@ $edit = !$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb792b &&
     <script src="assets/recycle75.js" defer></script>
     <link rel="stylesheet" href="/assets/learning-d2.css?v=2">
     <link rel="stylesheet" href="assets/recycle80.css">
+<link rel="stylesheet" href="/assets/payment-finance-ui.css">
 </head>
 
 <body class="rb04">
@@ -185,12 +194,13 @@ $edit = !$dashboard && !$enrollment && !$learningD2 && !$device78 && !$rb792b &&
         <main><?php if (!empty($_SESSION['rb04_saved'])): unset($_SESSION['rb04_saved']); ?><div class="rb04-toast" role="status">Saved successfully.</div><?php endif ?>
             <div class="rb04-kicker">MANAGEMENT / WORKSPACE</div>
             <?php if ($rb80Recycle): require __DIR__ . '/includes/recycle80-content.php';
+            elseif ($rb89Finance): require __DIR__.'/includes/payment89-content.php';
             elseif ($rb792b): require __DIR__ . '/includes/student-management-content.php';
             elseif ($device78): require __DIR__ . '/includes/device78-content.php';
             elseif ($reviewD5): require __DIR__ . '/includes/reviews-d5-content.php';
             elseif ($learningD2): require __DIR__ . '/includes/learning-d2-content.php';
             elseif ($dashboard): ?><h1>Dashboard</h1>
-                <div class="rb04-stats"><?php foreach (['Courses' => ['courses.view', 'SELECT COUNT(*) AS n FROM courses'], 'Published courses' => ['courses.view', "SELECT COUNT(*) AS n FROM courses WHERE status='published'"], 'Categories' => ['categories.view', 'SELECT COUNT(*) AS n FROM categories'], 'Orders' => ['orders.view', 'SELECT COUNT(*) AS n FROM orders'], 'Enrollments' => ['enrollments.view', 'SELECT COUNT(*) AS n FROM enrollments']] as $label => $stat): if (!allowed((int)$u['id'], $stat[0])) continue; ?><article><span><?= h($label) ?></span><strong><?= (int)one($stat[1])['n'] ?></strong></article><?php endforeach ?></div>
+                <div class="rb04-stats"><?php foreach (['Courses' => ['courses.view', 'SELECT COUNT(*) AS n FROM courses'], 'Published courses' => ['courses.view', "SELECT COUNT(*) AS n FROM courses WHERE status='published'"], 'Categories' => ['categories.view', 'SELECT COUNT(*) AS n FROM categories'], 'Orders' => ['payment.view', 'SELECT COUNT(*) AS n FROM orders'], 'Enrollments' => ['enrollments.view', 'SELECT COUNT(*) AS n FROM enrollments']] as $label => $stat): if (!allowed((int)$u['id'], $stat[0])) continue; ?><article><span><?= h($label) ?></span><strong><?= (int)one($stat[1])['n'] ?></strong></article><?php endforeach ?></div>
                 <p>Choose a module from the sidebar to manage records.</p><?php elseif ($enrollment): require __DIR__ . '/includes/crm-enrollments.php';
                                                                         elseif ($inbox): require __DIR__ . "/includes/crm-inbox.php";
                                                                         else: ?>

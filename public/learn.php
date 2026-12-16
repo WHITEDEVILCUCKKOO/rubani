@@ -6,7 +6,7 @@ if(!$u){header('Location: /student-login');exit;}
 $uid=(int)$u['id'];
 if(($_SESSION['portal']??'')!=='student'||!rb71_role($uid,'student')){http_response_code(403);exit('Student access only.');}
 $cid=filter_input(INPUT_GET,'course',FILTER_VALIDATE_INT) ?: 0;
-$c=one("SELECT c.id,c.title FROM courses c WHERE c.id=? AND c.status='published' AND EXISTS (SELECT 1 FROM enrollments e WHERE e.course_id=c.id AND e.user_id=? AND e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()))",[$cid,$uid]);
+$c=one("SELECT c.id,c.title FROM courses c WHERE c.id=? AND c.status='published' AND EXISTS (SELECT 1 FROM enrollments e WHERE e.course_id=c.id AND e.user_id=? AND e.revoked_at IS NULL AND NOT (e.source='purchase' AND EXISTS (SELECT 1 FROM order_items ri JOIN payments rp ON rp.order_id=ri.order_id WHERE ri.id=e.order_item_id AND rp.status='completed' AND rp.verified_at IS NOT NULL AND rp.provider='phonepe' AND EXISTS (SELECT 1 FROM refunds rr WHERE rr.payment_id=rp.id AND rr.status IN ('approved','processing','pending')) AND (SELECT COALESCE(SUM(rr2.amount_minor),0) FROM refunds rr2 WHERE rr2.payment_id=rp.id AND rr2.status IN ('approved','processing','pending','completed'))>=rp.amount_minor)) AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()))",[$cid,$uid]);
 if(!$c){http_response_code(403);exit('Course access unavailable.');}
 // Only currently published video parts belonging to this course are selectable.
 require dirname(__DIR__).'/functions/progress77.php';

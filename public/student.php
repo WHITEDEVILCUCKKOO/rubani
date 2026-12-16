@@ -13,15 +13,29 @@ if (($_SESSION['portal'] ?? '') !== 'student' || !rb71_role($uid, 'student')) {
     http_response_code(403);
     exit('Student access only.');
 }
+// Global sign-out must work from every student tab, regardless of finance permissions.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && field('action') === 'logout') {
+    post_guard();
+    logout();
+    header('Location: /student-login', true, 303);
+    exit;
+}
+$rbfinView=is_string($_GET['finance']??null)?$_GET['finance']:'';
+$rbfinAllowed=allowed($uid,'student.purchase');
+// Route only finance actions to the finance controller; logout/profile use their own handlers.
+$rbfinPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+$rbfinAction = $rbfinPost ? field('action') : '';
+if ((!$rbfinPost && (in_array($rbfinView,['payments','refunds'],true)||isset($_GET['receipt'])))
+    || ($rbfinPost && in_array($rbfinView,['payments','refunds'],true)
+        && in_array($rbfinAction,['finance_read','refund','cancel'],true))) {
+    require __DIR__.'/includes/student-finance-controller.php';
+}
+$rbfinReads=true;
+try { $rbfinUnread=$rbfinAllowed?(int)one("SELECT COUNT(*) n FROM refunds r JOIN payments p ON p.id=r.payment_id JOIN orders o ON o.id=p.order_id LEFT JOIN refund_student_reads v ON v.refund_id=r.id AND v.user_id=o.user_id WHERE o.user_id=? AND r.status<>'requested' AND (v.seen_version IS NULL OR v.seen_version<>r.updated_at)",[$uid])['n']:0; } catch (mysqli_sql_exception $e) { if ((int)$e->getCode()!==1146) throw $e; $rbfinReads=false; $rbfinUnread=0; }
 // Profile changes are restricted to the authenticated student.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     post_guard();
     $action = field('action');
-    if ($action === 'logout') {
-        logout();
-        header('Location: /student-login', true, 303);
-        exit;
-    }
     if (!allowed($uid, 'student.profile')) { http_response_code(403); exit('Profile access denied'); }
     if ($action !== 'save_profile') {
         try {
@@ -80,10 +94,10 @@ $profile = one('SELECT full_name,bio,avatar_key FROM user_profiles WHERE user_id
 $avatarPath = rb723_path($profile['avatar_key'] ?? '');
 $hasAvatar = $avatarPath && is_file($avatarPath);
 $name = $profile['full_name'] ?? $u['username'];
-$courses = run("SELECT c.id,c.title,c.thumbnail_id,c.slug,c.status, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()) THEN 1 ELSE 0 END) AS active, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() AND e.ends_at IS NULL THEN 1 ELSE 0 END) AS lifetime, MAX(CASE WHEN e.revoked_at IS NULL AND e.starts_at<=UTC_TIMESTAMP() THEN e.ends_at END) AS expiry, MAX(p.completed_at) AS completed FROM enrollments e JOIN courses c ON c.id=e.course_id LEFT JOIN course_progress p ON p.course_id=c.id AND p.user_id=e.user_id WHERE e.user_id=? GROUP BY c.id,c.title,c.thumbnail_id,c.slug,c.status ORDER BY c.title", [$uid])->get_result()->fetch_all(MYSQLI_ASSOC);
+$courses = run("SELECT c.id,c.title,c.thumbnail_id,c.slug,c.status, MAX(CASE WHEN e.revoked_at IS NULL AND NOT (e.source='purchase' AND EXISTS (SELECT 1 FROM order_items ri JOIN payments rp ON rp.order_id=ri.order_id WHERE ri.id=e.order_item_id AND rp.status='completed' AND rp.verified_at IS NOT NULL AND rp.provider='phonepe' AND EXISTS (SELECT 1 FROM refunds rr WHERE rr.payment_id=rp.id AND rr.status IN ('approved','processing','pending')) AND (SELECT COALESCE(SUM(rr2.amount_minor),0) FROM refunds rr2 WHERE rr2.payment_id=rp.id AND rr2.status IN ('approved','processing','pending','completed'))>=rp.amount_minor)) AND e.starts_at<=UTC_TIMESTAMP() AND (e.ends_at IS NULL OR e.ends_at>UTC_TIMESTAMP()) THEN 1 ELSE 0 END) AS active, MAX(CASE WHEN e.revoked_at IS NULL AND NOT (e.source='purchase' AND EXISTS (SELECT 1 FROM order_items ri JOIN payments rp ON rp.order_id=ri.order_id WHERE ri.id=e.order_item_id AND rp.status='completed' AND rp.verified_at IS NOT NULL AND rp.provider='phonepe' AND EXISTS (SELECT 1 FROM refunds rr WHERE rr.payment_id=rp.id AND rr.status IN ('approved','processing','pending')) AND (SELECT COALESCE(SUM(rr2.amount_minor),0) FROM refunds rr2 WHERE rr2.payment_id=rp.id AND rr2.status IN ('approved','processing','pending','completed'))>=rp.amount_minor)) AND e.starts_at<=UTC_TIMESTAMP() AND e.ends_at IS NULL THEN 1 ELSE 0 END) AS lifetime, MAX(CASE WHEN e.revoked_at IS NULL AND NOT (e.source='purchase' AND EXISTS (SELECT 1 FROM order_items ri JOIN payments rp ON rp.order_id=ri.order_id WHERE ri.id=e.order_item_id AND rp.status='completed' AND rp.verified_at IS NOT NULL AND rp.provider='phonepe' AND EXISTS (SELECT 1 FROM refunds rr WHERE rr.payment_id=rp.id AND rr.status IN ('approved','processing','pending')) AND (SELECT COALESCE(SUM(rr2.amount_minor),0) FROM refunds rr2 WHERE rr2.payment_id=rp.id AND rr2.status IN ('approved','processing','pending','completed'))>=rp.amount_minor)) AND e.starts_at<=UTC_TIMESTAMP() THEN e.ends_at END) AS expiry, MAX(CASE WHEN e.revoked_at IS NULL AND (e.source='purchase' AND EXISTS (SELECT 1 FROM order_items ri JOIN payments rp ON rp.order_id=ri.order_id WHERE ri.id=e.order_item_id AND rp.status='completed' AND rp.verified_at IS NOT NULL AND rp.provider='phonepe' AND EXISTS (SELECT 1 FROM refunds rr WHERE rr.payment_id=rp.id AND rr.status IN ('approved','processing','pending')) AND (SELECT COALESCE(SUM(rr2.amount_minor),0) FROM refunds rr2 WHERE rr2.payment_id=rp.id AND rr2.status IN ('approved','processing','pending','completed'))>=rp.amount_minor)) THEN 1 ELSE 0 END) AS refund_suspended, MAX(CASE WHEN e.source='purchase' AND e.revoked_at IS NOT NULL AND EXISTS (SELECT 1 FROM order_items oi JOIN orders oo ON oo.id=oi.order_id WHERE oi.id=e.order_item_id AND oo.user_id=e.user_id AND oo.status='refunded') THEN 1 ELSE 0 END) AS refund_completed, MAX(p.completed_at) AS completed FROM enrollments e JOIN courses c ON c.id=e.course_id LEFT JOIN course_progress p ON p.course_id=c.id AND p.user_id=e.user_id WHERE e.user_id=? GROUP BY c.id,c.title,c.thumbnail_id,c.slug,c.status ORDER BY c.title", [$uid])->get_result()->fetch_all(MYSQLI_ASSOC);
 require_once dirname(__DIR__).'/functions/progress77.php';
 foreach($courses as &$row){$parts=rb77b_parts($uid,(int)$row['id']);$row['percent']=rb77b_percent($parts);$row['completed']=$row['percent']===100;$row['started']=count(array_filter($parts,fn($p)=>$p['updated_at']!==null))>0;}unset($row);
-$orders = run('SELECT order_no,total_minor,currency,status,created_at FROM orders WHERE user_id=? ORDER BY id DESC LIMIT 20', [$uid])->get_result()->fetch_all(MYSQLI_ASSOC);
+$orders = run("SELECT order_no,total_minor,currency,status,created_at FROM orders WHERE user_id=? AND order_no NOT LIKE 'RB-PGTEST%' AND order_no NOT LIKE 'RB-DBTEST%' ORDER BY id DESC LIMIT 20", [$uid])->get_result()->fetch_all(MYSQLI_ASSOC);
 require_once dirname(__DIR__) . '/functions/student-dashboard.php';
 $recommend = rb76d_recommend($uid);
 $activity = rb76d_activity($uid);
@@ -116,6 +130,9 @@ function rb72_date($v)
 <script src="/assets/learn77.js" defer></script>
 <script src="/assets/player77c.js" defer></script>
     <link rel="stylesheet" href="/assets/student-devices783.css">
+<link rel="stylesheet" href="/assets/payment-finance-ui.css">
+<link rel="stylesheet" href="/assets/student-finance811.css">
+<script defer src="/assets/student-finance811.js"></script>
 </head>
 
 <body class="rb72">
@@ -129,10 +146,10 @@ function rb72_date($v)
                     <rect x="14" y="14" width="7" height="7" rx="1" />
                 </svg><span>Dashboard</span></a><a href="#courses" data-rb72-tab="courses"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 7v14M3 4c4-1 7 0 9 3 2-3 5-4 9-3v15c-4-1-7 0-9 2-2-2-5-3-9-2z" />
-                </svg><span>My Courses</span></a><a href="/student.php#learning" data-rb72-tab="learning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></svg><span>Learning Studio</span></a><a href="#orders" data-rb72-tab="orders"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                </svg><span>My Courses</span></a><a href="/student.php#learning" data-rb72-tab="learning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></svg><span>Learning Studio</span></a><a href="/student.php#orders" data-rb72-tab="orders"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="5" width="18" height="14" rx="3" />
                     <path d="M3 10h18M7 15h4" />
-                </svg><span>Order History</span></a><a href="#profile" data-rb72-tab="profile"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                </svg><span>Order History</span></a><?php if (allowed($uid, 'student.purchase')): ?><a data-rb811-finance="payments" href="/student.php?finance=payments#orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg><span>My Payments</span></a><a data-rb811-finance="refunds" href="/student.php?finance=refunds#orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11h12a5 5 0 0 1 0 10M4 11l5-5M4 11l5 5"/></svg><span>My Refunds</span><?php if($rbfinUnread):?><span class="rbfin-count"><?=$rbfinUnread?></span><?php endif;?></a><?php endif; ?><a href="#profile" data-rb72-tab="profile"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="8" r="4" />
                     <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
                 </svg><span>My Profile</span></a><?php if ($rb79CanProfile): ?><a href="#devices" data-rb72-tab="devices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M10 17h4"/></svg><span>My Devices</span></a><?php endif; ?><a href="/courses.php"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -180,23 +197,24 @@ function rb72_date($v)
             <?php if (!$courses): ?><div class="rb72-panel">
                     <p>You have not enrolled in any courses yet.</p><a href="/courses.php">Browse available courses</a>
                 </div><?php else: ?>
-                <div class="rb74-grid">
-                    <?php foreach ($courses as $c):
+                <?php foreach (["Active Courses", "Refunded & Suspended Courses", "Other Courses"] as $group): $groupCourses=array_filter($courses, static function($c) use ($group) { $active=$c["active"] && $c["status"]==="published"; return $group==="Active Courses" ? $active : (!$active && ($group==="Refunded & Suspended Courses" ? (!$c["active"] && ($c["refund_suspended"] || $c["refund_completed"])) : ($c["active"] || (!$c["refund_suspended"] && !$c["refund_completed"])))); }); if (!$groupCourses) continue; ?>
+                <h2 class="rb811-heading"><?=h($group)?></h2><div class="rb74-grid">
+                    <?php foreach ($groupCourses as $c):
                             $available = $rb79CanLearn && (bool)$c['active'] && $c['status'] === 'published';
                             $days = $c['expiry'] ? max(0, (int)ceil(((new DateTimeImmutable($c['expiry'], new DateTimeZone('UTC')))->getTimestamp() - time()) / 86400)) : 0;
                     ?>
                         <article class="rb74-course">
                             <?php if ($c['thumbnail_id']): ?><img class="rb74-cover" src="/public-image.php?id=<?= (int)$c['thumbnail_id'] ?>" alt="" loading="lazy"><?php else: ?><div class="rb74-cover rb74-placeholder">My Rubani · Learning</div><?php endif ?>
-                            <div class="rb74-content"><span class="rb74-status <?= $available ? 'rb74-active' : '' ?>"><?= $available ? 'Active' : 'Access unavailable' ?></span>
+                            <div class="rb74-content"><span class="rb74-status <?= $available ? 'rb74-active' : '' ?>"><?= $available ? 'Active' : (!$c['active'] && $c['refund_suspended'] ? 'Refund suspended' : (!$c['active'] && $c['refund_completed'] ? 'Refunded' : 'Access unavailable')) ?></span>
                                 <h3><?= h($c['title']) ?></h3>
                                 <p><?= $available && $c['lifetime'] ? 'Lifetime access' : ($available ? $days . ' days remaining' : 'Access unavailable') ?></p>
                                 <p>Expiry: <?= $c['lifetime'] ? 'Lifetime' : h(rb72_date($c['expiry'])) ?></p>
                                 <p><?= (int)$c['percent'] ?>% completed</p>
                                 <progress class="rb77b-progress" max="100" value="<?=(int)$c['percent']?>"></progress>
-                                <?php if ($available): ?><a class="rb74-action" href="/student.php?course=<?= (int)$c['id'] ?>#learning"><?= (int)$c['percent']>=100 ? 'Watch Again' : ($c['started'] ? 'Continue Learning' : 'Start Learning') ?></a><?php else: ?><span class="rb74-disabled">Access unavailable</span><?php endif ?>
+                                <?php if ($available): ?><a class="rb74-action" href="/student.php?course=<?= (int)$c['id'] ?>#learning"><?= (int)$c['percent']>=100 ? 'Watch Again' : ($c['started'] ? 'Continue Learning' : 'Start Learning') ?></a><?php elseif (!$c['active'] && !$c['refund_suspended'] && $c['refund_completed'] && $c['status']==='published' && $rbfinAllowed): ?><a class="rb74-action" href="/course-details.php?slug=<?=rawurlencode($c['slug'])?>">Buy Again</a><?php else: ?><span class="rb74-disabled">Access unavailable</span><?php endif ?>
                             </div>
                         </article><?php endforeach ?>
-                </div><?php endif ?>
+                </div><?php endforeach; endif ?>
         </section>
         <section id="learning" data-rb72-panel class="rb77" hidden>
         <?php if(!$rb79CanLearn): ?><p>Learning access is disabled. Contact support.</p><?php elseif(isset($_GET['course'])): require __DIR__.'/includes/learning77.php'; else: ?>
@@ -205,7 +223,7 @@ function rb72_date($v)
         <article class="rb74-course"><?php if($course['thumbnail_id']):?><img class="rb74-cover" src="/public-image.php?id=<?=(int)$course['thumbnail_id']?>" alt=""><?php endif;?><div class="rb74-content"><h3><?=h($course['title'])?></h3><progress class="rb77b-progress" max="100" value="<?=(int)$course['percent']?>"></progress><p><?=(int)$course['percent']?>% completed</p><a class="rb74-action" href="/student.php?course=<?=(int)$course['id']?>#learning"><?= (int)$course['percent']>=100 ? 'Watch Again' : 'Continue Learning' ?></a></div></article>
         <?php endforeach; ?></div><?php endif; ?>
         </section>
-        <section id="orders" data-rb72-panel>
+        <section id="orders" data-rb72-panel><?php if($rbfinAllowed && in_array($rbfinView,['payments','refunds'],true)): require __DIR__.'/includes/student-finance-content.php'; else: ?>
             <div class="rb72-panel rb72-scroll"><?php if (!$orders): ?><p>No orders yet.</p><?php else: ?><table>
                         <thead>
                             <tr>
@@ -221,7 +239,7 @@ function rb72_date($v)
                                     <td><?= h($o['status']) ?></td>
                                     <td><?= h(rb72_date($o['created_at'])) ?></td>
                                 </tr><?php endforeach; ?></tbody>
-                    </table><?php endif; ?></div>
+                    </table><?php endif; ?></div><?php endif; ?>
         </section>
         <section id="profile" data-rb72-panel><?php if (!$rb79CanProfile): ?><p>Profile access is disabled. Contact support.</p><?php else: ?>
             <div class="rb72-panel rb722-profile">

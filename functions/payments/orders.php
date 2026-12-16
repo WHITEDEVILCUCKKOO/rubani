@@ -2,9 +2,12 @@
 declare(strict_types=1);
 require_once __DIR__.'/billing.php';
 require_once __DIR__.'/pricing.php';
+require_once __DIR__.'/gateway.php';
 // Serialize checkout attempts by student and coupon. No gateway call here.
 function rb83_order(int $uid,int $cid,array $billing,string $code,string $key,bool $save,array $expected): int {
- if(env('APP_ENV')!=='local'||env('PAYMENT_MODE','test')!=='test'||env('PAYMENT_GATEWAY','mock')!=='mock')throw new DomainException('Order testing is available locally only.');
+ $config=rb81_config();
+ if(env('APP_ENV')!=='local'||$config['mode']!=='test')throw new DomainException('Order testing is available locally only.');
+ if($config['gateway']==='phonepe')rb81_gateway();
  if(!preg_match('/^[a-f0-9]{64}$/D',$key))throw new DomainException('Invalid checkout token.');
  $billing=rb83_billing($billing);$json=json_encode($billing,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
  $d=db();$d->query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');$d->begin_transaction();

@@ -13,7 +13,7 @@ require_once __DIR__ . '/payment-attempt.php';
    - Gateway response validation
    - Uncertain payment state handling
 
-   Local sandbox CLI testing only.
+   Local sandbox testing only.
    ========================================================= */
 
 
@@ -184,12 +184,9 @@ function rb846_initiate_payment(
     int $orderId
 ): array {
 
-    // Browser integration will be added separately.
-    if (PHP_SAPI !== 'cli') {
-
-        throw new DomainException(
-            'Payment initiation is restricted to CLI testing.'
-        );
+    // The gateway factory enforces local sandbox and master switch.
+    if (PHP_SAPI !== 'cli' && !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true)) {
+        throw new DomainException('Local sandbox access required.');
     }
 
     $gateway = rb81_gateway();

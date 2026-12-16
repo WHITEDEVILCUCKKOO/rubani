@@ -1,0 +1,2 @@
+# 08.11 payment UI
+Requires installed 08.10D and 08.10C UI. Back up replaced files. No SQL migration. Existing refund read table is still required for persistent notifications; missing table degrades gracefully. Buy Again links to published course details; checkout remains authoritative. PHP and JS syntax checked only. Browser, database, failed refund, direct video token and material access tests remain pending. Keep payment and refund execution disabled during installation.

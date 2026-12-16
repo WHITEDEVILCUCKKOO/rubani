@@ -1,0 +1,1 @@
+(() => { 'use strict'; const f=document.getElementById('rb848PayForm'); if(!f)return; const b=f.querySelector('button'); const original=b.textContent; f.addEventListener('submit',()=>{b.disabled=true;b.textContent='Connecting to PhonePe...';}); window.addEventListener('pageshow',()=>{b.disabled=false;b.textContent=original;}); })();

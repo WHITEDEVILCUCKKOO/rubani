@@ -1,6 +1,29 @@
 <?php
+declare(strict_types=1);
 require_once dirname(__DIR__).'/bootstrap/app.php';
 require_once dirname(__DIR__).'/functions/payments/pricing.php';
-header('X-Robots-Tag: noindex, nofollow');$u=current_user();if(!$u){header('Location: /student-login');exit;}if(($_SESSION['portal']??'')!=='student'||!rb71_role((int)$u['id'],'student')||!allowed((int)$u['id'],'student.purchase')){http_response_code(403);exit('Access denied');}
-$id=filter_var($_GET['order']??null,FILTER_VALIDATE_INT);$o=$id?one('SELECT o.*,i.title_snapshot FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.id=? AND o.user_id=?',[$id,$u['id']]):null;if(!$o){http_response_code(404);exit('Order unavailable');}$p=one('SELECT theme FROM user_profiles WHERE user_id=?',[$u['id']]);$left=max(0,1800-(time()-strtotime($o['created_at'])));
-?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payment status</title><link rel="stylesheet" href="/assets/checkout82.css?v=8301"></head><body class="rb82 <?=($p['theme']??'')==='night'?'rb82-night':''?>"><main class="rb82-wrap"><a href="/student.php">Student dashboard</a><section class="rb82-card" style=""><h1>Order status: <?=h(ucfirst($o['status']))?></h1><p>No gateway payment has been initiated in this step.</p><hr><div class="rb82-line"><span>Course</span><strong><?=h($o['title_snapshot'])?></strong></div><div class="rb82-line"><span>Amount</span><strong><?=h(rb82_money((int)$o['total_minor']))?></strong></div><div class="rb82-line"><span>Order ID</span><strong><?=h($o['order_no'])?></strong></div><p>Initial lock remaining at page load: <?=intdiv($left,60)?>m <?=$left%60?>s. Pending orders remain blocked until resolved.</p><button disabled>Payment gateway not connected</button><a href="/payment-status.php?order=<?=$id?>">Refresh status</a></section></main></body></html>
+require_once dirname(__DIR__).'/functions/payments/reconciliation.php';
+rb848_headers();$uid=rb848_student();
+try{$id=rb848_order_id($_GET['order']??null);$o=rb848_owned_order($uid,$id);}catch(Throwable $e){http_response_code(404);exit('Order unavailable.');}
+$p=rb848_existing_payment($id);$profile=one('SELECT theme FROM user_profiles WHERE user_id=?',[$uid]);
+$enabled=rb848_browser_enabled();$verify=rb85_verify_available();$status=null;$message='';
+if(($_GET['notice']??'')==='review')$message='Payment initiation could not be confirmed. Review the existing attempt.';
+if(($_GET['returned']??'')==='1')$message='Returned from checkout. Check payment status below.';
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    try{post_guard();limit('payment_status',(string)$uid,10,60);if(field('action')!=='check_status'||!$p||!$verify)throw new DomainException('Status unavailable.');$status=rb85_reconcile($uid,$id);$o=rb848_owned_order($uid,$id);$p=rb848_existing_payment($id);$message=$status==='completed'?'Payment verified. Course enrollment processed.':'PhonePe reports '.$status.'.';}catch(Throwable $e){$message='Payment status could not be confirmed. Check again later.';}
+}
+$canPay=$enabled&&!$p&&$o['status']==='pending'&&$o['currency']==='INR'&&(int)$o['total_minor']>=100;
+// Allow the validated PhonePe sandbox redirect only on eligible checkout pages.
+// Preserve every other directive from bootstrap/app.php.
+$resume=$enabled&&$p&&$o['status']==='pending'&&rb85_resume_url($uid,$id,$p)!==null;
+if ($canPay || $resume) {
+    header("Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://mercury-uat.phonepe.com; frame-src 'self' https://www.google.com;", true);
+}
+
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payment Status | My Rubani</title><link rel="stylesheet" href="/assets/checkout82.css?v=8301"><script defer src="/assets/payment848.js"></script></head><body class="rb82 <?=($profile['theme']??'')==='night'?'rb82-night':''?>"><main class="rb82-wrap"><a href="/student.php">Student dashboard</a><section class="rb82-card"><h1>Payment Status</h1>
+<?php foreach(['Course'=>$o['title_snapshot'],'Order ID'=>$o['order_no'],'Amount'=>rb82_money((int)$o['total_minor']),'Order status'=>ucfirst($o['status']),'Payment status'=>$p?ucfirst($p['status']):'Not initiated'] as $label=>$value):?><div class="rb82-line"><span><?=h($label)?></span><strong><?=h($value)?></strong></div><?php endforeach;?>
+<?php if($message!==''):?><p role="status"><?=h($message)?></p><?php endif;?>
+<?php if($canPay):?><form method="post" action="/payment-start.php" id="rb848PayForm"><input type="hidden" name="csrf" value="<?=h(csrf())?>"><input type="hidden" name="order" value="<?=$id?>"><button type="submit">Pay Now — <?=h(rb82_money((int)$o['total_minor']))?></button></form>
+<?php elseif($p&&$verify):?><form method="post" action="/payment-status.php?order=<?=$id?>"><input type="hidden" name="csrf" value="<?=h(csrf())?>"><input type="hidden" name="action" value="check_status"><button type="submit">Check Payment Status</button></form><?php if($resume):?><form method="post" action="/payment-start.php"><input type="hidden" name="csrf" value="<?=h(csrf())?>"><input type="hidden" name="order" value="<?=$id?>"><input type="hidden" name="action" value="resume"><button type="submit">Resume Payment</button></form><?php elseif($o['status']==='failed'&&$p['verified_at']!==null):?><p>Payment failed and was verified. Return to the course to create a fresh checkout quote.</p><?php elseif($o['status']==='pending'):?><p>Existing checkout URL unavailable. Check status after the provider session expires. No duplicate payment will be created.</p><?php endif;?>
+<?php else:?><button disabled>Payment unavailable</button><?php endif;?>
+<p><a href="/payment-status.php?order=<?=$id?>">Refresh order</a></p><small>Sandbox only. Verified purchases may grant local test course access.</small></section></main></body></html>
