@@ -133,6 +133,7 @@ function rb72_date($v)
 <link rel="stylesheet" href="/assets/payment-finance-ui.css">
 <link rel="stylesheet" href="/assets/student-finance811.css">
 <script defer src="/assets/student-finance811.js"></script>
+<link rel="stylesheet" href="/assets/frontend/css/content09c.css">
 </head>
 
 <body class="rb72">
@@ -161,6 +162,7 @@ function rb72_date($v)
                 </svg> Sign out</button></form>
     </aside><button class="rb72-overlay" aria-label="Close menu" hidden></button>
     <main>
+        <?php require __DIR__.'/includes/announcements09c.php'; ?>
         <header><button id="rb72-menu" aria-controls="rb72-nav" aria-expanded="false" aria-label="Open menu"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 6h16M4 12h16M4 18h16" />
                 </svg></button>

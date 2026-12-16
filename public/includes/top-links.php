@@ -44,3 +44,4 @@ if (!empty($rb06Favicon['media_id'])):
       defer></script>
 
 <!-- Add common CSS and CDN links below -->
+<link rel="stylesheet" href="/assets/frontend/css/content09c.css">

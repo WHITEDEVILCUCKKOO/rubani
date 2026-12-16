@@ -5,7 +5,9 @@ require_once dirname(__DIR__).'/functions/frontend.php';
 $homeName = rb06_site_name();
 $banners = rb06_cms('website_banners');
 $sections = rb06_cms('homepage_sections');
-$reviews = rb06_cms('testimonials');
+$reviews = array_filter(rb06_cms('testimonials'), static function($r) { $c=json_decode((string)$r['config'],true); return is_array($c) && ($c['testimonial_home']??false)===true; });
+// Permit only the fixed YouTube privacy-enhanced embed host on this page.
+foreach(headers_list() as $header) if(stripos($header,'Content-Security-Policy:')===0) { header(str_replace('frame-src \'self\' https://www.google.com;', 'frame-src \'self\' https://www.google.com https://www.youtube-nocookie.com;', $header),true); break; }
 $faqs = rb06_cms('faqs');
 $categories = rb06_rows('SELECT id,name,slug FROM categories WHERE active=1 ORDER BY sort_order,id LIMIT 12');
 $courses = rb06_rows("SELECT c.title,c.slug,c.price_minor,c.currency,c.validity_days,ca.name AS category,ml.id AS image_id FROM courses c JOIN categories ca ON ca.id=c.category_id LEFT JOIN media_library ml ON ml.id=c.thumbnail_id AND ml.visibility='public' WHERE c.status='published' AND ca.active=1 ORDER BY c.published_at DESC,c.id DESC LIMIT 6");
@@ -61,7 +63,10 @@ function rb064_money($minor,$currency): string { return ($currency==='INR'?'₹'
 <!-- SECTION: admin-managed homepage content, including About Us -->
 <?php foreach($sections as $s): ?><section class="rb064-block"><div class="rb064-wrap rb064-split rb064-reveal"><div><h2><?= h($s['title']) ?></h2><p><?= h($s['body']??'') ?></p></div><?php if($s['media_id']): ?><div><?php rb064_image($s['media_id'],$s['title']); ?></div><?php endif; ?></div></section><?php endforeach; ?>
 <!-- SECTION: testimonials -->
-<?php if($reviews): ?><section class="rb064-block rb064-soft"><div class="rb064-wrap"><h2>Student Testimonials</h2><div class="rb064-grid"><?php foreach($reviews as $r): ?><article class="rb064-card rb064-pad rb064-reveal"><h3><?= h($r['title']) ?></h3><p><?= h($r['body']??'') ?></p></article><?php endforeach; ?></div></div></section><?php endif; ?>
+<?php if($reviews): ?><section class="rb064-block rb064-soft"><div class="rb064-wrap"><h2>Student Testimonials</h2><div class="rb09c-reviews" tabindex="0" aria-label="Student testimonials, scroll horizontally"><?php foreach($reviews as $r): $c=json_decode((string)$r['config'],true); $type=$c['testimonial_type']??'text'; ?><article class="rb064-card rb064-pad">
+<?php if($r['media_id']): rb064_image($r['media_id'],$r['title']); endif; ?>
+<?php if($type==='youtube' && preg_match('/^[A-Za-z0-9_-]{11}$/D',(string)($c['testimonial_youtube_id']??''))): ?><iframe loading="lazy" title="<?= h($r['title']) ?>" src="https://www.youtube-nocookie.com/embed/<?= h($c['testimonial_youtube_id']) ?>" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe><?php elseif($type==='upload'): ?><video controls preload="none" src="/testimonial-video.php?id=<?= (int)$r['id'] ?>"></video><?php endif; ?>
+<h3><?= h($r['title']) ?></h3><p><?= h($c['testimonial_designation']??'') ?> <?= h($c['testimonial_course']??'') ?></p><p class="rb09c-rating" aria-label="Rating out of five"><?= str_repeat('★',max(0,min(5,(int)($c['testimonial_rating']??0)))) ?></p><p><?= h($r['body']??'') ?></p></article><?php endforeach; ?></div></div></section><?php endif; ?>
 <!-- SECTION: FAQs -->
 <?php if($faqs): ?><section class="rb064-block"><div class="rb064-wrap"><h2>Frequently Asked Questions</h2><?php foreach($faqs as $f): ?><details class="rb064-faq"><summary><?= h($f['title']) ?></summary><p><?= h($f['body']??'') ?></p></details><?php endforeach; ?></div></section><?php endif; ?>
 <!-- SCRIPT: homepage scroll reveal, with no-JS fallback -->

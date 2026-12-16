@@ -24,3 +24,5 @@ $rbDash='/student-login';
 <a class="rb06h-all" href="/courses.php">View all courses →</a></div></details>
 <?php else: ?><a href="<?= h($url) ?>"><?= h($n['label']) ?></a><?php endif; endforeach; ?>
 <a class="rb06h-dashboard" href="<?= h($rbDash) ?>"><?= $rbUser && ($_SESSION['portal']??'')==='student' ? 'Dashboard' : 'Student Login' ?></a></nav></div></header>
+
+<?php require __DIR__.'/announcements09c.php'; ?>
