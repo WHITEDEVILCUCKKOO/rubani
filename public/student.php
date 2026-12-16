@@ -20,6 +20,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && field('action') === 'logout') {
     header('Location: /student-login', true, 303);
     exit;
 }
+if ($_SERVER['REQUEST_METHOD']==='POST' && field('action')==='quiz_submit') { require_once dirname(__DIR__).'/functions/quiz-student09d.php'; rb9s_submit($uid); }
+if ($_SERVER['REQUEST_METHOD']==='POST' && field('action')==='assignment_submit') { require_once dirname(__DIR__).'/functions/assignment-student09d.php'; rb9f_submit($uid); }
 $rbfinView=is_string($_GET['finance']??null)?$_GET['finance']:'';
 $rbfinAllowed=allowed($uid,'student.purchase');
 // Route only finance actions to the finance controller; logout/profile use their own handlers.
@@ -134,6 +136,7 @@ function rb72_date($v)
 <link rel="stylesheet" href="/assets/student-finance811.css">
 <script defer src="/assets/student-finance811.js"></script>
 <link rel="stylesheet" href="/assets/frontend/css/content09c.css">
+<link rel="stylesheet" href="/assets/assignment09d-student.css?v=2">
 </head>
 
 <body class="rb72">

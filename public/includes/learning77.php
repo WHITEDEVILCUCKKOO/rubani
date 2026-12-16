@@ -70,3 +70,7 @@ function rb77url($cid, $p)
                 </svg> <?= h($item['lecture']) ?> · Part <?= (int)$item['part_no'] ?> <small><?= gmdate('i:s', (int)($item['duration_ms'] / 1000)) ?></small></a><?php endforeach; ?>
     </aside>
 </div>
+
+<?php require __DIR__.'/quiz-student09d.php'; ?>
+
+<?php require __DIR__.'/assignment-student09d.php'; ?>

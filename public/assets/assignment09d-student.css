@@ -1,0 +1,31 @@
+/* Assignment-only styles: independent of the learning panel's ancestor ID. */
+body.rb72 #rb9f-assignments{--af-bg:#fff;--af-ink:#24213a;--af-line:#dedbe5;--af-muted:#686475;--af-soft:#f8f6fb;box-sizing:border-box;display:block;background:var(--af-bg);color:var(--af-ink);border:1px solid var(--af-line);border-radius:16px;padding:20px;margin:16px 0;width:100%;min-width:0;overflow-wrap:anywhere;line-height:1.5;scroll-margin-top:20px}
+body.rb72[data-theme=dark] #rb9f-assignments{--af-bg:#1b1b1b;--af-ink:#eee;--af-line:#414141;--af-muted:#c6c6c6;--af-soft:#232323;color-scheme:dark}
+body.rb72 #rb9f-assignments *{box-sizing:border-box}
+body.rb72 #rb9f-assignments h2,body.rb72 #rb9f-assignments h3{background:none;color:var(--af-ink);padding:0;margin:0 0 14px;font-size:16px;font-weight:700;line-height:1.4}
+body.rb72 #rb9f-assignments h2{font-size:19px}
+body.rb72 #rb9f-assignments p{margin:10px 0;color:inherit;line-height:1.55}
+body.rb72 #rb9f-assignments .rb9f-btn{display:block;background:#7025ad;color:#fff;border:0;border-radius:8px;padding:13px 16px;text-decoration:none;text-align:center;width:100%;margin:10px 0;cursor:pointer;font:inherit;font-weight:600;white-space:normal}
+body.rb72 #rb9f-assignments a.rb9f-select{text-align:left;font-weight:500}
+body.rb72 #rb9f-assignments .rb9f-btn:hover{background:#602096;color:#fff}
+body.rb72 #rb9f-assignments .rb9f-btn:focus-visible,body.rb72 #rb9f-assignments input:focus-visible,body.rb72 #rb9f-assignments textarea:focus-visible{outline:2px solid #a77bea;outline-offset:3px}
+body.rb72 #rb9f-assignments .rb9f-divider{border:0;border-top:1px solid var(--af-line);margin:20px 0}
+body.rb72 #rb9f-assignments .rb9f-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0}
+body.rb72 #rb9f-assignments .rb9f-stats span,body.rb72 #rb9f-assignments .rb9f-hint{display:block;color:var(--af-muted);font-size:13px}
+body.rb72 #rb9f-assignments .rb9f-stats strong{display:block;font-size:20px;margin-top:4px}
+body.rb72 #rb9f-assignments form{display:block;width:100%;margin:14px 0}
+body.rb72 #rb9f-assignments label{display:block;width:100%;margin:12px 0;font-weight:600}
+body.rb72 #rb9f-assignments textarea,body.rb72 #rb9f-assignments input[type=file]{display:block;width:100%;max-width:100%;color:var(--af-ink);background:transparent;border:1px solid var(--af-line);border-radius:8px;padding:12px;font:inherit;margin-top:8px}
+body.rb72 #rb9f-assignments textarea{min-height:100px;resize:vertical}
+body.rb72 #rb9f-assignments textarea::placeholder{color:var(--af-muted)}
+body.rb72 #rb9f-assignments .rb9f-upload{border:1px dashed var(--af-line);border-radius:9px;padding:16px;text-align:center;cursor:pointer}
+body.rb72 #rb9f-assignments .rb9f-upload svg{display:block;margin:0 auto 8px;width:24px;height:24px}
+body.rb72 #rb9f-assignments input[type=file]{border:0;padding:6px;font-size:13px;font-weight:400}
+body.rb72 #rb9f-assignments input::file-selector-button{background:var(--af-soft);color:var(--af-ink);border:1px solid var(--af-line);border-radius:6px;padding:7px;cursor:pointer}
+body.rb72 #rb9f-assignments article,body.rb72 #rb9f-assignments .rb9f-notice{background:var(--af-soft);border:1px solid var(--af-line);border-radius:10px;padding:14px;margin:12px 0;color:var(--af-ink)}
+body.rb72 #rb9f-assignments .rb9f-download{display:inline-block;color:#7025ad;font-weight:600;margin:6px 0}
+body.rb72[data-theme=dark] #rb9f-assignments .rb9f-download{color:#c9a7ff}
+@media(max-width:600px){body.rb72 #rb9f-assignments{padding:14px}body.rb72 #rb9f-assignments .rb9f-stats{gap:10px}body.rb72 #rb9f-assignments textarea{font-size:16px}}
+body.rb72 #learning #rb9f-assignments h3{background:none;padding:0;color:var(--af-ink)}
+body.rb72 #learning #rb9f-assignments a.rb9f-btn{color:#fff}
+body.rb72 #rb9f-assignments .rb9f-upload input[type=file]{width:auto;max-width:100%;margin:10px auto 0}
