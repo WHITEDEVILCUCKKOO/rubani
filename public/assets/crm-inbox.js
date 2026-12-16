@@ -5,6 +5,12 @@
  row.addEventListener('click',()=>dialog.showModal());
  dialog.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>dialog.close()));
  let pending=false;
+ dialog.querySelectorAll('[data-state]').forEach(b=>b.addEventListener('click',async()=>{
+ if(pending)return; pending=true; b.disabled=true;
+ try {const body=new URLSearchParams({csrf:root.dataset.csrf,action:b.dataset.state,message_id:row.dataset.message});
+ const res=await fetch('crm.php?module=contact_messages',{method:'POST',body,credentials:'same-origin'});const data=await res.json();if(!res.ok||!data.ok)throw Error();location.reload();}
+ catch(e){alert('Could not update message. Please retry.');pending=false;b.disabled=false;}
+ }));
  dialog.addEventListener('close',async()=>{
  if(!row.classList.contains('rb615-new')||root.dataset.canRead!=='1'||pending)return;
  pending=true; const error=document.getElementById('rb615-error');

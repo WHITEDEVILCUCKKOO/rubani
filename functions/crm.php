@@ -169,6 +169,7 @@ function crm_modules(): array
 
         'navigation_items' => ['navigation', [
             'menu_id' => 'ref:navigation_menus',
+            'parent_id' => '?ref:navigation_items',
             'label' => 'text',
             'url' => 'url',
             'sort_order' => 'uint',
@@ -207,6 +208,10 @@ function crm_modules(): array
             'ends_at' => '?date'
         ]];
     }
+
+    $m['faqs'][1]['body'] = 'body';
+    $m['announcements'][1]['body'] = 'body';
+    // Homepage sections may be image-only; announcements require a message.
 
     // About page modules reuse existing website permissions.
     $m['about_sections'] = ['website', ['section_key' => 'slug', 'sort_order' => 'uint', 'title' => 'text', 'body' => '?body', 'media_id' => '?ref:media_library', 'active' => $b]];
@@ -399,9 +404,9 @@ function crm_save(array $u, string $t, array $m, int $id): void
 
     $contactLock = false;
 
-    $lockName = 'my_rubani_website_contacts_write';
+    $lockName = $t === 'navigation_items' ? 'my_rubani_navigation_write' : 'my_rubani_website_contacts_write';
 
-    if ($t === 'website_contacts') {
+    if (in_array($t, ['website_contacts', 'navigation_items'], true)) {
 
         $lock = one(
             "SELECT GET_LOCK(?, 10) AS acquired",
@@ -472,6 +477,10 @@ function crm_save(array $u, string $t, array $m, int $id): void
 
                 $raw = field($k);
                 try {
+                    if (in_array($t, ['faqs','testimonials','homepage_sections','announcements','popups'], true) && $k === 'slug') {
+                        $raw = $id ? (string)$old['slug'] : str_replace('_', '-', $t) . '-' . bin2hex(random_bytes(12));
+                    }
+                    if ($t === 'faqs' && $k === 'media_id') $raw = (string)($old['media_id'] ?? '');
                     if ($t === 'about_sections' && $k === 'section_key') {
                         $raw = strtolower(trim($raw));
                         if ($raw === '__custom__') $raw = strtolower(trim(field('custom_section_key')));
@@ -479,7 +488,7 @@ function crm_save(array $u, string $t, array $m, int $id): void
                         if (one('SELECT id FROM about_sections WHERE section_key=? AND id<>?', [$raw, (int)$id])) throw new DomainException('Section key already exists');
                     }
                     // Upload only for the two explicitly supported image fields.
-                    if (($t === 'courses' && $k === 'thumbnail_id') || (in_array($t, ['website_branding', 'website_banners', 'about_sections', 'about_team'], true) && $k === 'media_id')) {
+                    if (($t === 'courses' && $k === 'thumbnail_id') || (in_array($t, ['website_branding', 'website_banners', 'about_sections', 'about_team', 'testimonials', 'homepage_sections', 'announcements', 'popups'], true) && $k === 'media_id')) {
                         if ($t === 'website_banners' && $id && $raw === '') $raw = (string)($old['media_id'] ?? '');
                         if (isset($_FILES['rb06_image']) && $_FILES['rb06_image']['error'] !== UPLOAD_ERR_NO_FILE) {
                             $raw = (string)rb06_crm_upload_image($u, $uploadedPath);
@@ -531,6 +540,26 @@ function crm_save(array $u, string $t, array $m, int $id): void
             }
 
 
+            // Restrict navigation to a single submenu level and the same menu.
+            if ($t === 'navigation_items') {
+                if ($v['parent_id'] !== null) {
+                    $parent = one('SELECT id, menu_id, parent_id FROM navigation_items WHERE id=? FOR UPDATE', [$v['parent_id']]);
+                    if (!$parent || (int)$parent['id'] === $id || (int)$parent['menu_id'] !== (int)$v['menu_id'] || $parent['parent_id'] !== null) {
+                        throw new DomainException('Choose a top-level parent from the same menu.');
+                    }
+                }
+                if ($id && one('SELECT id FROM navigation_items WHERE parent_id=? LIMIT 1', [$id]) && ($v['parent_id'] !== null || (int)$old['menu_id'] !== (int)$v['menu_id'])) {
+                    throw new DomainException('Move child items first.');
+                }
+            }
+            if ($t === 'social_media_links' && !filter_var($v['url'], FILTER_VALIDATE_URL)) {
+                throw new DomainException('Enter a full HTTP or HTTPS social profile URL.');
+            }
+            if ($t === 'testimonials') {
+                require_once __DIR__ . '/testimonials09b.php';
+                $v['config'] = rb09b_testimonial_config($u, $old ?? [], $v, $videoPath);
+            }
+
             // Banner video is optional; keep the existing video unless explicitly removed.
             if ($t === 'about_sections') {
                 $v['video_id'] = $v['section_key'] === 'banner' && field('remove_video') !== '1' ? ($old['video_id'] ?? null) : null;
@@ -546,6 +575,11 @@ function crm_save(array $u, string $t, array $m, int $id): void
                 if (isset($_FILES['rb06_image']) && $_FILES['rb06_image']['error'] !== UPLOAD_ERR_NO_FILE) {
                     $eventCover = rb06_crm_upload_image($u, $uploadedPath);
                 }
+            }
+
+            if ($t === 'popups') {
+                require_once __DIR__ . '/popups09b.php';
+                $v['config'] = rb09b_popup_config($old ?? [], field('popup_button_text'), field('popup_button_url'), field('popup_delay'), field('popup_frequency'));
             }
 
             if ($t === 'website_banners') {
