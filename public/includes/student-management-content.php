@@ -28,9 +28,10 @@
                         <p>Email: <?= h($rbSelected['email'] ?? '—') ?></p>
                         <p>Phone: <?= h($rbSelected['phone'] ?? '—') ?></p>
                     </div>
+                <?php require __DIR__.'/student-details09a.php'; ?>
                 <?php endif; ?>
                 <?php foreach (['device_settings' => 'devices.view', 'enrollments' => 'enrollments.view', 'student_sessions' => 'student_sessions.view', 'student_activity' => 'student_activity.view'] as $module => $permission): if ($module === 'device_settings' || !allowed($rbActor, $permission)) continue; ?>
-                    <a href="?<?= h(http_build_query(['module' => $module, 'q' => $rbSelected['username']])) ?>"><?= h(ucwords(str_replace('_', ' ', $module))) ?></a>
+                    <a href="?<?= h(http_build_query(($module==='enrollments'?['module'=>$module,'student_id'=>(int)$rbSelected['id']]:['module'=>$module,'q'=>$rbSelected['username']]))) ?>"><?= h(ucwords(str_replace('_', ' ', $module))) ?></a>
                 <?php endforeach; ?>
             <?php endif; ?><a href="?module=students">Back to students</a>
         </section>
